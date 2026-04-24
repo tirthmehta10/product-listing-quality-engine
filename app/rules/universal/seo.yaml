@@ -1,0 +1,49 @@
+rules:
+  - id: missing_seo_title
+    dimension: discoverability_readiness
+    severity: major
+    title: Missing SEO title
+    description: SEO title is needed for search snippets and channel-specific merchandising.
+    deduction: 4
+    recommendation: Add a concise SEO title under 70 characters.
+
+  - id: missing_seo_description
+    dimension: discoverability_readiness
+    severity: major
+    title: Missing SEO description
+    description: SEO description improves search result context and feed readiness.
+    deduction: 4
+    recommendation: Add a clear SEO description under 160 characters.
+
+  - id: seo_title_too_long
+    dimension: discoverability_readiness
+    severity: minor
+    title: SEO title is too long
+    description: Long SEO titles can be truncated and reduce result clarity.
+    deduction: 2
+    recommendation: Shorten the SEO title to 70 characters or fewer.
+
+  - id: seo_description_too_long
+    dimension: discoverability_readiness
+    severity: minor
+    title: SEO description is too long
+    description: Long SEO descriptions can be truncated in search previews.
+    deduction: 2
+    recommendation: Shorten the SEO description to 160 characters or fewer.
+
+  - id: seo_title_same_as_title
+    dimension: discoverability_readiness
+    severity: minor
+    title: SEO title is identical to product title
+    description: Using the same text for both fields wastes the SEO title slot. The SEO title should add brand, category, or keyword context that the product title omits.
+    deduction: 2
+    recommendation: Rewrite the SEO title as "Brand + Product Type + Key Differentiator" — different from and complementary to the product title.
+
+  - id: seo_description_too_short
+    dimension: discoverability_readiness
+    severity: minor
+    title: SEO description is too short
+    description: SEO descriptions under 50 characters lack enough context to improve click-through rates in search results.
+    deduction: 3
+    recommendation: Expand the SEO description to 100–160 characters with a key benefit and a soft call to action.
+

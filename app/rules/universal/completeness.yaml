@@ -1,0 +1,141 @@
+rules:
+  - id: missing_title
+    dimension: integrity_compliance
+    severity: critical
+    title: Missing product title
+    description: Product title is required for merchandising, feed quality, and storefront usability.
+    deduction: 15
+    hard_fail_cap: 60
+    recommendation: Add a clear customer-facing product title.
+
+  - id: title_too_short
+    dimension: decision_support_content
+    severity: minor
+    title: Title is too short
+    description: Short titles often fail to communicate product type, material, use case, or differentiator.
+    deduction: 5
+    recommendation: Expand the title with product type and one useful differentiator.
+
+  - id: missing_vendor
+    dimension: attribute_completeness
+    severity: major
+    title: Missing brand or vendor
+    description: Brand/vendor is needed for trust, filtering, marketplace feeds, and search relevance.
+    deduction: 5
+    recommendation: Populate the vendor or brand field from the source catalog.
+
+  - id: missing_description
+    dimension: decision_support_content
+    severity: critical
+    title: Missing product description
+    description: Product description is required for customer decision support and downstream suggestions.
+    deduction: 12
+    hard_fail_cap: 70
+    recommendation: Add a description with material, fit, benefits, compatibility, care, or use-case details.
+
+  - id: description_too_short
+    dimension: decision_support_content
+    severity: major
+    title: Description is too short
+    description: Very short descriptions usually lack the context customers need before purchase.
+    deduction: 6
+    recommendation: Expand the description to at least 30 words with concrete product details.
+
+  - id: missing_price_on_all_variants
+    dimension: integrity_compliance
+    severity: critical
+    title: Missing price on all variants
+    description: A product cannot be reliably listed or exported when every variant lacks price.
+    deduction: 15
+    hard_fail_cap: 65
+    recommendation: Populate price for each sellable variant.
+
+  - id: missing_sku_on_all_variants
+    dimension: attribute_completeness
+    severity: major
+    title: Missing SKU on all variants
+    description: SKU coverage is needed for operations, reconciliation, feeds, and analytics.
+    deduction: 6
+    recommendation: Add a unique SKU for each variant.
+
+  - id: missing_category
+    dimension: attribute_completeness
+    severity: major
+    title: Missing category
+    description: Category is required for rule overlays, navigation, filters, and taxonomy quality.
+    deduction: 7
+    recommendation: Map the product to a normalized ecommerce category.
+
+  - id: title_all_caps
+    dimension: decision_support_content
+    severity: minor
+    title: Title is entirely uppercase
+    description: All-caps titles look unprofessional and perform worse in search snippets and feeds. They also signal a poorly maintained catalog.
+    deduction: 4
+    recommendation: Rewrite the title in title case — capitalize the first letter of each major word.
+
+  - id: title_too_long
+    dimension: decision_support_content
+    severity: minor
+    title: Title is too long
+    description: Titles over 100 characters are usually keyword-stuffed, get truncated in search results, and reduce click-through rates.
+    deduction: 3
+    recommendation: Trim the title to under 80 characters. Keep the core product name, material, and one key differentiator.
+
+  - id: description_no_specs
+    dimension: decision_support_content
+    severity: major
+    title: Description contains no measurable specs
+    description: Descriptions without numbers, dimensions, weights, or units provide no real purchase signal. Buyers cannot compare or make informed decisions.
+    deduction: 6
+    recommendation: Include at least one concrete spec — dimensions, weight, capacity, material %, compatibility, or count.
+
+  - id: no_tags
+    dimension: discoverability_readiness
+    severity: minor
+    title: No product tags
+    description: Tags improve internal search, collections, segmentation, and merchandising workflows.
+    deduction: 3
+    recommendation: Add relevant product tags for material, audience, style, use case, or collection.
+
+  - id: few_tags
+    dimension: discoverability_readiness
+    severity: minor
+    title: Too few product tags
+    description: Having only 1–2 tags severely limits discoverability across collections, filters, and search. Best practice is 5+ tags.
+    deduction: 2
+    recommendation: Add more tags covering material, audience, occasion, use case, and product style.
+
+  - id: no_structured_data
+    dimension: discoverability_readiness
+    severity: major
+    title: Missing structured data
+    description: Structured data improves search engine understanding and downstream quality checks.
+    deduction: 5
+    recommendation: Add product structured data with product type, brand, offers, and image references.
+
+  - id: no_available_inventory_info
+    dimension: integrity_compliance
+    severity: major
+    title: Missing inventory information
+    description: Inventory visibility is needed to distinguish sellable listings from incomplete catalog records.
+    deduction: 6
+    recommendation: Populate inventory quantity or availability status for each variant.
+
+  - id: duplicate_variant_sku
+    dimension: integrity_compliance
+    severity: major
+    title: Duplicate variant SKU
+    description: Duplicate SKUs make fulfillment, feed exports, and issue triage unreliable.
+    deduction: 7
+    recommendation: Assign a unique SKU to each variant.
+
+  - id: no_variants
+    dimension: integrity_compliance
+    severity: critical
+    title: No variants
+    description: A product without variants cannot be scored for price, SKU, or inventory readiness.
+    deduction: 10
+    hard_fail_cap: 75
+    recommendation: Add at least one sellable variant with price, SKU, and inventory data.
+

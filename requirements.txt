@@ -1,0 +1,17 @@
+fastapi
+uvicorn
+pydantic
+sqlalchemy
+psycopg2-binary
+python-dotenv
+httpx
+polars
+pyyaml
+
+jinja2
+python-multipart
+anthropic
+
+scikit-learn
+pandas
+numpy

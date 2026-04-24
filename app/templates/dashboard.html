@@ -1,0 +1,619 @@
+{% extends "base.html" %}
+{% block title %}Catalog Quality Dashboard — Product Quality Engine{% endblock %}
+{% block nav_dashboard %}font-semibold text-white{% endblock %}
+
+{% block content %}
+<div x-data="catalogDashboard()" x-init="init()" class="animate-fade-in">
+
+  <!-- Hero Header -->
+  <div class="mb-8">
+    <div class="flex items-start justify-between flex-wrap gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-white mb-1">Catalog Quality Dashboard</h1>
+        <p class="text-slate-400 text-sm">{{ stats.total }} products audited{% if not is_demo %} from your store{% endif %} · Powered by deterministic rules + <span style="color:#818cf8">Opus 4.7</span></p>
+      </div>
+      <div class="flex gap-3 flex-wrap">
+        {% if latest_score_export_url %}
+        <a href="{{ latest_score_export_url }}" class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all border border-slate-700 hover:border-cyan-500 text-slate-300 hover:text-white">
+          <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h6l6 6v10a2 2 0 01-2 2z"/></svg>
+          Scores CSV
+        </a>
+        {% endif %}
+        {% if latest_review_export_url %}
+        <a href="{{ latest_review_export_url }}" class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all border border-slate-700 hover:border-emerald-500 text-slate-300 hover:text-white">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Review CSV
+        </a>
+        {% endif %}
+        {# ── SHOPIFY INTEGRATION (commented out for hackathon demo — uncomment for company use) ──
+        {% if is_demo %}
+        <span class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-amber-800/50" style="background:rgba(245,158,11,.08);color:#fbbf24">
+          <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
+          Demo data
+        </span>
+        {% else %}
+        <span class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-emerald-800/50" style="background:rgba(16,185,129,.08);color:#34d399">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          {{ shop_domain }}
+        </span>
+        {% endif %}
+        {% if has_shopify %}
+        <button x-data="shopifySync()" @click="sync()" :disabled="loading" class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium transition-all disabled:opacity-60 border border-slate-700 hover:border-slate-500 text-slate-300 hover:text-white">
+          <svg :class="loading ? 'animate-spin' : ''" class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          <span x-text="loading ? syncMsg : 'Sync Shopify'"></span>
+        </button>
+        {% endif %}
+        <button onclick="window.location.reload()" class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white transition-all" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          Re-audit
+        </button>
+        ── END SHOPIFY INTEGRATION #}
+      </div>
+    </div>
+  </div>
+
+  <!-- URL Analyzer -->
+  <div x-data="urlAnalyzer()" class="mb-8">
+    <div class="rounded-2xl p-1" style="background:linear-gradient(135deg,#6366f1,#8b5cf6,#06b6d4)">
+      <div class="rounded-xl p-6" style="background:#0f172a">
+        <div class="flex items-center gap-2 mb-3">
+          <div class="w-6 h-6 rounded flex items-center justify-center flex-shrink-0" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">
+            <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+          </div>
+          <p class="font-semibold text-white text-sm">Analyze Any Product URL</p>
+          <span class="px-2 py-0.5 rounded-full text-xs font-medium" style="background:rgba(99,102,241,.2);color:#818cf8;border:1px solid rgba(99,102,241,.3)">Powered by Opus 4.7</span>
+        </div>
+        <p class="text-slate-400 text-xs mb-4">
+          Paste a <strong class="text-slate-300">single product URL</strong> for instant analysis, or paste a <strong class="text-slate-300">store homepage</strong> to auto-discover a review batch.
+        </p>
+
+        <div class="flex gap-3 flex-wrap items-center">
+          <div class="flex-1 min-w-0 relative">
+            <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/></svg>
+            <input x-model="url" @input="detectMode()" @keydown.enter="analyze()" type="url"
+              :placeholder="bulkMode ? 'https://shop.example.com  (store homepage)' : 'https://example.com/products/my-product'"
+              class="w-full pl-10 pr-4 py-2.5 rounded-lg text-sm bg-slate-800 border text-slate-200 placeholder-slate-500 focus:outline-none transition-colors"
+              :class="bulkMode ? 'border-cyan-600 focus:border-cyan-400' : 'border-slate-700 focus:border-indigo-500'">
+          </div>
+          <div x-show="bulkMode" x-transition class="flex items-center gap-2 rounded-lg px-2 py-1.5 border border-slate-700 bg-slate-800/70">
+            <span class="text-xs text-slate-500 px-1">Batch</span>
+            <template x-for="n in crawlOptions" :key="n">
+              <button type="button" @click="crawlLimit = n" class="px-2.5 py-1 rounded text-xs font-semibold transition-all"
+                :class="crawlLimit === n ? 'text-slate-950' : 'text-slate-400 hover:text-slate-200'"
+                :style="crawlLimit === n ? 'background:#38bdf8' : ''"
+                x-text="n"></button>
+            </template>
+          </div>
+          {% if not has_anthropic_key %}
+          <div class="flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs text-amber-400 border border-amber-800/40 whitespace-nowrap" style="background:rgba(245,158,11,.08)">
+            <svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
+            Add ANTHROPIC_API_KEY to .env
+          </div>
+          {% endif %}
+          <button @click="analyze()" :disabled="!url || loading" class="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+            :style="bulkMode ? 'background:linear-gradient(135deg,#0891b2,#06b6d4)' : 'background:linear-gradient(135deg,#6366f1,#8b5cf6)'">
+            <template x-if="!loading">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            </template>
+            <template x-if="loading">
+              <svg class="w-4 h-4 animate-spin" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            </template>
+            <span x-text="loading ? loadingMsg : (bulkMode ? 'Crawl Store' : 'Analyze')"></span>
+          </button>
+        </div>
+
+        <!-- Mode hint -->
+        <div x-show="url && !loading" class="mt-2 flex items-center gap-1.5 text-xs" x-transition>
+          <template x-if="bulkMode">
+            <span class="text-cyan-400" x-text="`Store crawl mode — will auto-discover up to ${crawlLimit} product pages`"></span>
+          </template>
+          <template x-if="!bulkMode && url">
+            <span class="text-slate-500">Single product mode</span>
+          </template>
+        </div>
+
+        <!-- Bulk progress bar -->
+        <div x-show="bulkLoading" x-transition class="mt-4">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1.5">
+            <span x-text="loadingMsg"></span>
+            <span x-text="bulkProgress > 0 ? `${bulkProgress}/${bulkTotal} analyzed` : ''"></span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-700 overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-500" style="background:linear-gradient(90deg,#0891b2,#06b6d4)"
+              :style="`width:${bulkTotal > 0 ? Math.round((bulkProgress/bulkTotal)*100) : 5}%`"></div>
+          </div>
+          <div x-show="bulkSkipped > 0" class="mt-1 text-xs text-slate-500" x-text="`${bulkSkipped} pages skipped`"></div>
+        </div>
+
+        <!-- Error -->
+        <div x-show="error" x-transition class="mt-3 px-4 py-2.5 rounded-lg text-xs text-red-400 border border-red-900/40" style="background:rgba(239,68,68,.08)" x-text="error"></div>
+
+        <!-- Single product inline result -->
+        <div x-show="result && !bulkMode" x-transition class="mt-5 rounded-xl border border-slate-700 overflow-hidden" style="background:#1e293b">
+          <div class="flex items-start gap-4 p-4">
+            <div class="w-16 h-16 rounded-lg overflow-hidden bg-slate-800 flex-shrink-0">
+              <img :src="result?.image_url" :alt="result?.title" class="w-full h-full object-cover" x-show="result?.image_url" onerror="this.style.display='none'">
+              <div x-show="!result?.image_url" class="w-full h-full flex items-center justify-center text-slate-600">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              </div>
+            </div>
+            <div class="flex-1 min-w-0">
+              <p class="text-xs text-slate-500 mb-0.5" x-text="result?.vendor || 'Unknown vendor'"></p>
+              <p class="font-semibold text-white text-sm leading-snug mb-2" x-text="result?.title"></p>
+              <div class="flex items-center gap-3 flex-wrap">
+                <span class="text-lg font-bold" :style="`color:${result?.grade_color}`" x-text="`${result?.score}/100`"></span>
+                <span class="text-sm font-bold px-2 py-0.5 rounded-full" :style="`color:${result?.grade_color};background:${result?.grade_color}18;border:1px solid ${result?.grade_color}40`" x-text="`Grade ${result?.grade}`"></span>
+                <span class="text-xs text-slate-400" x-text="`${result?.issue_count} issues`"></span>
+              </div>
+            </div>
+            <a :href="`/product/${result?.product_id}`" class="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white flex-shrink-0 transition-all" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">
+              Full Report →
+            </a>
+          </div>
+          <div class="px-4 pb-4">
+            <div class="h-1.5 rounded-full bg-slate-700 overflow-hidden">
+              <div class="h-full rounded-full transition-all duration-1000" :style="`width:${result?.score}%;background:${result?.grade_color}`"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bulk done summary -->
+        <div x-show="bulkDone" x-transition class="mt-4 px-4 py-3 rounded-lg border border-emerald-800/40 text-xs text-emerald-400" style="background:rgba(16,185,129,.08)">
+          <span x-text="`✓ Done! ${bulkProgress} products analyzed and added to the catalog below.`"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats Cards (Alpine-reactive) -->
+  <div x-show="analyzedProducts.length > 0" x-transition class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
+    <div class="glass rounded-xl p-5">
+      <p class="text-xs text-slate-400 uppercase tracking-wider mb-1">Products Audited</p>
+      <p class="text-3xl font-bold text-white" x-text="dynStats.total"></p>
+      <p class="text-xs text-slate-500 mt-1">Analyzed</p>
+    </div>
+    <div class="glass rounded-xl p-5">
+      <p class="text-xs text-slate-400 uppercase tracking-wider mb-1">Average Score</p>
+      <p class="text-3xl font-bold" :style="`color:${scoreColor(dynStats.avg)}`" x-text="dynStats.avg"></p>
+      <p class="text-xs text-slate-500 mt-1">out of 100</p>
+    </div>
+    <div class="glass rounded-xl p-5">
+      <p class="text-xs text-slate-400 uppercase tracking-wider mb-1">At Risk</p>
+      <p class="text-3xl font-bold text-orange-400" x-text="dynStats.atRisk"></p>
+      <p class="text-xs text-slate-500 mt-1">Score below 70</p>
+    </div>
+    <div class="glass rounded-xl p-5">
+      <p class="text-xs text-slate-400 uppercase tracking-wider mb-1">Top Grade</p>
+      <p class="text-3xl font-bold" :style="`color:${gradeColor(dynStats.topGrade)}`" x-text="dynStats.topGrade || '—'"></p>
+      <p class="text-xs text-slate-500 mt-1">Most common</p>
+    </div>
+    <!-- ML Priority Stat -->
+    <div class="rounded-xl p-5 border border-violet-700/40" style="background:linear-gradient(135deg,rgba(124,58,237,.12),rgba(139,92,246,.08))">
+      <div class="flex items-center gap-1.5 mb-1">
+        <p class="text-xs text-violet-400 uppercase tracking-wider">ML Priority</p>
+        <span class="px-1.5 py-0.5 rounded text-xs font-bold" style="background:rgba(124,58,237,.25);color:#a78bfa">AI</span>
+      </div>
+      <p class="text-3xl font-bold text-red-400" x-text="dynStats.highPriority"></p>
+      <p class="text-xs text-slate-500 mt-1">High-impact fixes</p>
+    </div>
+  </div>
+
+  <!-- Grade Distribution + Filter Row (Alpine-reactive) -->
+  <div x-show="analyzedProducts.length > 0" x-transition class="flex flex-col lg:flex-row gap-6 mb-8">
+
+    <!-- Grade Distribution Chart -->
+    <div class="glass rounded-xl p-6 lg:w-64 flex-shrink-0">
+      <p class="text-xs text-slate-400 uppercase tracking-wider mb-4">Grade Distribution</p>
+      <div style="position:relative;height:160px">
+        <canvas id="gradeChart"></canvas>
+        <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none">
+          <p style="font-size:1.75rem;font-weight:700;color:#fff;line-height:1" x-text="dynStats.total"></p>
+          <p style="font-size:0.7rem;color:#94a3b8;margin-top:2px">products</p>
+        </div>
+      </div>
+      <div class="mt-4 space-y-1.5">
+        <template x-for="[grade, count] in Object.entries(dynStats.gradeDist).filter(([,c]) => c > 0)" :key="grade">
+          <div class="flex items-center justify-between text-xs">
+            <span class="flex items-center gap-2 text-slate-400">
+              <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" :style="`background:${gradeColor(grade)};box-shadow:0 0 10px ${gradeColor(grade)}66`"></span>
+              <span x-text="`Grade ${grade}`"></span>
+            </span>
+            <span class="font-semibold" :style="`color:${gradeColor(grade)}`" x-text="count"></span>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- Risk Banner + Filter -->
+    <div class="flex-1 flex flex-col gap-4">
+      <div x-show="dynStats.atRisk > 0" class="rounded-xl p-5 border border-red-900/40" style="background:linear-gradient(135deg,rgba(239,68,68,.08),rgba(249,115,22,.08))">
+        <div class="flex items-start gap-3">
+          <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background:rgba(239,68,68,.15)">
+            <svg class="w-4 h-4 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+          </div>
+          <div>
+            <p class="font-semibold text-red-300 text-sm">Conversion Risk Detected</p>
+            <p class="text-slate-400 text-xs mt-0.5"><span class="text-orange-400 font-semibold" x-text="`${dynStats.atRisk} products`"></span> score below 70 — listings below 70 convert ~35–45% worse. Use <span style="color:#818cf8">Opus 4.7 Rewrite</span> to fix in seconds.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter buttons (Alpine-reactive) -->
+      <div>
+        <p class="text-xs text-slate-400 uppercase tracking-wider mb-3">Filter by Grade</p>
+        <div class="flex flex-wrap gap-2">
+          <button @click="activeFilter = 'all'" :class="activeFilter === 'all' ? 'bg-indigo-600 text-white border-indigo-500' : 'text-slate-400 border-slate-700 hover:border-slate-600 hover:text-slate-300'" class="px-4 py-1.5 rounded-full text-sm font-medium border transition-all">
+            All <span class="ml-1 opacity-70" x-text="dynStats.total"></span>
+          </button>
+          <template x-for="[grade, count] in Object.entries(dynStats.gradeDist).filter(([,c]) => c > 0)" :key="grade">
+            <button @click="activeFilter = grade" :class="activeFilter === grade ? 'text-white border-transparent' : 'text-slate-400 border-slate-700 hover:text-slate-300'" class="px-4 py-1.5 rounded-full text-sm font-medium border transition-all" :style="activeFilter === grade ? `background:${gradeColor(grade)};border-color:${gradeColor(grade)}` : ''">
+              Grade <span x-text="grade"></span> <span class="ml-1 opacity-70" x-text="count"></span>
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <!-- Search -->
+      <div class="relative">
+        <svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+        </svg>
+        <input x-model="search" type="text" placeholder="Search products…" class="w-full pl-10 pr-4 py-2 rounded-lg text-sm bg-slate-800 border border-slate-700 text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 transition-colors">
+      </div>
+    </div>
+  </div>
+
+  <!-- Empty onboarding state -->
+  <div x-show="analyzedProducts.length === 0" x-transition class="text-center py-20">
+    <div class="inline-flex items-center justify-center w-20 h-20 rounded-2xl mb-6" style="background:linear-gradient(135deg,rgba(99,102,241,.15),rgba(139,92,246,.15));border:1px solid rgba(99,102,241,.2)">
+      <svg class="w-10 h-10 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
+    </div>
+    <h3 class="text-xl font-semibold text-white mb-2">Paste any store URL to begin</h3>
+    <p class="text-slate-400 text-sm max-w-md mx-auto mb-6">Drop a store homepage to auto-discover &amp; score a review batch, or paste a single product page for an instant audit.</p>
+    <div class="flex items-center justify-center gap-6 text-xs text-slate-500">
+      <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Any Shopify store</span>
+      <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-purple-500"></span>WooCommerce</span>
+      <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-cyan-500"></span>Any product page</span>
+    </div>
+  </div>
+
+  <!-- Analyzed products grid (replaces store grid when active) -->
+  <div x-show="analyzedProducts.length > 0" x-transition>
+    <div class="flex items-center justify-between mb-4 flex-wrap gap-3">
+      <p class="text-xs text-slate-400 uppercase tracking-wider">
+        Analyzed Products <span class="ml-1 text-cyan-400 font-semibold" x-text="`(${analyzedProducts.length})`"></span>
+      </p>
+      <div class="flex items-center gap-2">
+        <!-- Sort controls -->
+        <div class="flex items-center gap-1 rounded-lg border border-slate-700 p-1">
+          <span class="text-xs text-slate-500 px-1">Sort:</span>
+          <button @click="sortBy = 'default'" class="px-2.5 py-1 rounded text-xs font-medium transition-all"
+            :class="sortBy === 'default' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'">Default</button>
+          <button @click="sortBy = 'priority'" class="flex items-center gap-1 px-2.5 py-1 rounded text-xs font-medium transition-all"
+            :class="sortBy === 'priority' ? 'text-white' : 'text-slate-400 hover:text-slate-200'"
+            :style="sortBy === 'priority' ? 'background:rgba(124,58,237,.5)' : ''">
+            <span style="color:#a78bfa;font-size:0.6rem">AI</span> Priority
+          </button>
+          <button @click="sortBy = 'score_asc'" class="px-2.5 py-1 rounded text-xs font-medium transition-all"
+            :class="sortBy === 'score_asc' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'">Worst First</button>
+        </div>
+        <button @click="analyzedProducts = []; saveToStorage(); updateStats()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-slate-400 border border-slate-700 hover:border-slate-500 hover:text-slate-200 transition-all">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          Clear
+        </button>
+      </div>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-8">
+      <template x-for="p in sortedProducts()" :key="p.product_id">
+        <div class="product-card glass rounded-xl overflow-hidden cursor-pointer" :onclick="`window.location.href='/product/${p.product_id}'`">
+          <div class="relative h-44 bg-slate-800 overflow-hidden">
+            <img x-show="p.image_url" :src="p.image_url" class="w-full h-full object-cover" onerror="this.style.display='none'">
+            <div x-show="!p.image_url" class="w-full h-full flex items-center justify-center text-slate-600">
+              <svg class="w-12 h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+            </div>
+            <div class="absolute top-2 right-2 flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold backdrop-blur-sm" :style="`background:rgba(15,23,42,.85);border:1px solid ${p.grade_color}40;color:${p.grade_color}`" x-text="`${p.score} · ${p.grade}`"></div>
+            <template x-if="p.critical_count > 0">
+              <div class="absolute top-2 left-2 flex items-center gap-1 px-2 py-1 rounded-full text-xs font-medium backdrop-blur-sm" style="background:rgba(239,68,68,.2);color:#f87171;border:1px solid rgba(239,68,68,.3)">
+                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                <span x-text="`${p.critical_count} critical`"></span>
+              </div>
+            </template>
+          </div>
+          <div class="p-4">
+            <p class="text-xs text-slate-500 mb-1" x-text="p.vendor || 'Unknown'"></p>
+            <h3 class="font-semibold text-slate-200 text-sm leading-snug mb-3 line-clamp-2" x-text="p.title"></h3>
+            <div class="mb-3">
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-xs text-slate-500">Quality Score</span>
+                <span class="text-xs font-semibold" :style="`color:${p.grade_color}`" x-text="`${p.score}/100`"></span>
+              </div>
+              <div class="h-1.5 rounded-full bg-slate-700 overflow-hidden">
+                <div class="h-full rounded-full transition-all duration-500" :style="`width:${p.score}%;background:${p.grade_color}`"></div>
+              </div>
+            </div>
+            <!-- ML Priority Badge -->
+            <template x-if="p.impact_level">
+              <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-bold px-1.5 py-0.5 rounded" style="background:rgba(124,58,237,.25);color:#a78bfa;font-size:0.6rem">ML</span>
+                  <span class="text-xs font-semibold"
+                    :style="p.impact_level === 'High' ? 'color:#f87171' : p.impact_level === 'Medium' ? 'color:#fbbf24' : 'color:#34d399'"
+                    x-text="`${p.impact_level} Priority`"></span>
+                </div>
+                <span class="text-xs text-slate-500" x-text="`${Math.round((p.priority_score || 0) * 100)}%`"></span>
+              </div>
+            </template>
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-slate-400" x-text="`${p.issue_count} issue${p.issue_count !== 1 ? 's' : ''}`"></span>
+              <span class="text-xs font-medium px-2.5 py-1 rounded-full" style="background:rgba(99,102,241,.15);color:#818cf8;border:1px solid rgba(99,102,241,.25)">View →</span>
+            </div>
+          </div>
+        </div>
+      </template>
+    </div>
+  </div>
+
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const GRADE_COLORS = {{ grade_colors | tojson }};
+
+function catalogDashboard() {
+  return {
+    activeFilter: 'all',
+    search: '',
+    sortBy: 'default',
+    analyzedProducts: [],
+    chartInstance: null,
+    dynStats: { total: 0, avg: 0, atRisk: 0, topGrade: '', highPriority: 0, gradeDist: {A:0,B:0,C:0,D:0,F:0} },
+
+    init() {
+      // On hard refresh (F5 / server restart) → fresh start
+      // On back-navigation from product page → restore session
+      const navType = performance.getEntriesByType('navigation')[0]?.type;
+      if (navType === 'reload') {
+        localStorage.removeItem('analyzedProducts');
+      } else {
+        try {
+          const saved = localStorage.getItem('analyzedProducts');
+          if (saved) {
+            this.analyzedProducts = JSON.parse(saved);
+            this.$nextTick(() => this.updateStats());
+          }
+        } catch(_) {}
+      }
+
+      window.addEventListener('product-analyzed', (e) => {
+        const p = e.detail;
+        if (!this.analyzedProducts.find(x => x.product_id === p.product_id)) {
+          this.analyzedProducts.push(p);
+          this.saveToStorage();
+          this.updateStats();
+        }
+      });
+    },
+
+    saveToStorage() {
+      try { localStorage.setItem('analyzedProducts', JSON.stringify(this.analyzedProducts)); } catch(_) {}
+    },
+
+    updateStats() {
+      const products = this.analyzedProducts;
+      if (!products.length) {
+        this.dynStats = { total: 0, avg: 0, atRisk: 0, topGrade: '', highPriority: 0, gradeDist: {A:0,B:0,C:0,D:0,F:0} };
+        return;
+      }
+      const total = products.length;
+      const avg = Math.round(products.reduce((s, p) => s + p.score, 0) / total);
+      const atRisk = products.filter(p => p.score < 70).length;
+      const highPriority = products.filter(p => p.impact_level === 'High').length;
+      const gradeDist = {A:0,B:0,C:0,D:0,F:0};
+      products.forEach(p => { gradeDist[p.grade] = (gradeDist[p.grade] || 0) + 1; });
+      const topGrade = Object.entries(gradeDist).sort((a,b) => b[1]-a[1]).find(([,c]) => c > 0)?.[0] || '';
+      this.dynStats = { total, avg, atRisk, topGrade, highPriority, gradeDist };
+      this.$nextTick(() => this.updateChart());
+    },
+
+    updateChart() {
+      const d = this.dynStats.gradeDist;
+      const labels = Object.keys(d).filter(k => d[k] > 0);
+      const data = labels.map(k => d[k]);
+      const colors = labels.map(k => GRADE_COLORS[k] || '#94a3b8');
+      if (this.chartInstance) {
+        this.chartInstance.data.labels = labels;
+        this.chartInstance.data.datasets[0].data = data;
+        this.chartInstance.data.datasets[0].backgroundColor = colors;
+        this.chartInstance.data.datasets[0].borderColor = '#172033';
+        this.chartInstance.data.datasets[0].borderWidth = 5;
+        this.chartInstance.update();
+      } else {
+        const ctx = document.getElementById('gradeChart');
+        if (!ctx) return;
+        this.chartInstance = new Chart(ctx, {
+          type: 'doughnut',
+          data: { labels, datasets: [{ data, backgroundColor: colors, borderColor: '#172033', borderWidth: 5, spacing: 4, hoverOffset: 6 }] },
+          options: { cutout: '72%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` Grade ${c.label}: ${c.raw}` } } }, animation: { animateRotate: true, duration: 600 } }
+        });
+      }
+    },
+
+    gradeColor(grade) { return GRADE_COLORS[grade] || '#94a3b8'; },
+    scoreColor(s) { return s >= 90 ? '#22c55e' : s >= 80 ? '#38bdf8' : s >= 70 ? '#facc15' : s >= 60 ? '#fb7185' : '#dc2626'; },
+
+    shouldShow(grade, title) {
+      const matchGrade = this.activeFilter === 'all' || grade === this.activeFilter;
+      const matchSearch = !this.search || title.includes(this.search.toLowerCase());
+      return matchGrade && matchSearch;
+    },
+
+    sortedProducts() {
+      const filtered = this.analyzedProducts.filter(p => this.shouldShow(p.grade, p.title?.toLowerCase() || ''));
+      if (this.sortBy === 'priority') {
+        return [...filtered].sort((a, b) => (b.priority_score || 0) - (a.priority_score || 0));
+      }
+      if (this.sortBy === 'score_asc') {
+        return [...filtered].sort((a, b) => a.score - b.score);
+      }
+      return filtered;
+    },
+
+  }
+}
+
+const HAS_SERVER_KEY = {{ 'true' if has_anthropic_key else 'false' }};
+
+function urlAnalyzer() {
+  return {
+    url: '',
+    loading: false,
+    loadingMsg: 'Analyzing…',
+    result: null,
+    error: null,
+    bulkMode: false,
+    bulkLoading: false,
+    bulkProgress: 0,
+    bulkTotal: 0,
+    bulkSkipped: 0,
+    bulkDone: false,
+    crawlLimit: 20,
+    crawlOptions: [20, 50, 100],
+
+    detectMode() {
+      const u = this.url.trim();
+      if (!u) { this.bulkMode = false; return; }
+      // Bulk mode: URL has no product-level path segment
+      const productPattern = /\/product[s]?\/[a-zA-Z0-9_%-]+/i;
+      this.bulkMode = !productPattern.test(u);
+    },
+
+    async analyze() {
+      if (!this.url) return;
+      this.error = null;
+      this.result = null;
+      this.bulkDone = false;
+
+      if (this.bulkMode) {
+        await this.crawlStore();
+      } else {
+        await this.analyzeSingle();
+      }
+    },
+
+    async analyzeSingle() {
+      this.loading = true;
+      const msgs = ['Fetching page…', 'Claude reading content…', 'Extracting product data…', 'Scoring listing…'];
+      let i = 0;
+      const ticker = setInterval(() => { this.loadingMsg = msgs[Math.min(++i, msgs.length-1)]; }, 2500);
+      try {
+        const resp = await fetch('/api/analyze-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: this.url, anthropic_api_key: '' }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Request failed');
+        this.result = data;
+        window.dispatchEvent(new CustomEvent('product-analyzed', { detail: data }));
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        clearInterval(ticker);
+        this.loading = false;
+        this.loadingMsg = 'Analyzing…';
+      }
+    },
+
+    async crawlStore() {
+      this.bulkLoading = true;
+      this.loading = true;
+      this.bulkProgress = 0;
+      this.bulkTotal = 0;
+      this.bulkSkipped = 0;
+      this.loadingMsg = 'Discovering products…';
+
+      try {
+        const resp = await fetch('/api/crawl-store', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: this.url, max_products: this.crawlLimit }),
+        });
+
+        if (!resp.ok) {
+          const err = await resp.json();
+          throw new Error(err.detail || 'Crawl failed');
+        }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split('\n');
+          buffer = lines.pop();
+          for (const line of lines) {
+            if (!line.startsWith('data: ')) continue;
+            const raw = line.slice(6).trim();
+            if (raw === '[DONE]') break;
+            try {
+              const evt = JSON.parse(raw);
+              if (evt.type === 'error') { this.error = evt.message; break; }
+              if (evt.type === 'found') {
+                this.bulkTotal = evt.count;
+                this.loadingMsg = `Found ${evt.count} products — analyzing…`;
+              }
+              if (evt.type === 'product') {
+                this.bulkProgress = evt.index;
+                this.loadingMsg = `Analyzing ${evt.index}/${evt.total}: ${evt.title?.slice(0, 40) || '…'}`;
+                window.dispatchEvent(new CustomEvent('product-analyzed', { detail: evt }));
+              }
+              if (evt.type === 'skip') {
+                this.bulkSkipped++;
+                this.bulkProgress = evt.index;
+              }
+            } catch (_) {}
+          }
+        }
+        if (!this.error) this.bulkDone = true;
+      } catch (e) {
+        this.error = e.message;
+      } finally {
+        this.bulkLoading = false;
+        this.loading = false;
+        this.loadingMsg = 'Analyzing…';
+      }
+    }
+  }
+}
+
+function shopifySync() {
+  return {
+    loading: false,
+    syncMsg: 'Syncing…',
+    async sync() {
+      this.loading = true;
+      const msgs = ['Connecting to Shopify…', 'Fetching products…', 'Scoring catalog…'];
+      let i = 0;
+      const ticker = setInterval(() => { this.syncMsg = msgs[Math.min(++i, msgs.length - 1)]; }, 4000);
+      try {
+        const resp = await fetch('/api/shopify/sync', { method: 'POST' });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Sync failed');
+        window.location.reload();
+      } catch (e) {
+        alert('Sync failed: ' + e.message);
+      } finally {
+        clearInterval(ticker);
+        this.loading = false;
+        this.syncMsg = 'Syncing…';
+      }
+    }
+  }
+}
+</script>
+{% endblock %}

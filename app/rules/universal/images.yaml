@@ -1,0 +1,34 @@
+rules:
+  - id: no_images
+    dimension: visual_quality
+    severity: critical
+    title: No product images
+    description: Product imagery is required for customer confidence and merchandising quality.
+    deduction: 12
+    hard_fail_cap: 70
+    recommendation: Add at least one high-quality product image.
+
+  - id: only_one_image
+    dimension: visual_quality
+    severity: minor
+    title: Only one product image
+    description: A single image often does not show enough angles, scale, or detail.
+    deduction: 4
+    recommendation: Add additional images showing alternate angles, details, scale, or use context.
+
+  - id: primary_image_alt_text_missing
+    dimension: visual_quality
+    severity: minor
+    title: Primary image alt text missing
+    description: Primary image alt text improves accessibility and content quality.
+    deduction: 3
+    recommendation: Add descriptive alt text for the primary image.
+
+  - id: all_images_missing_alt_text
+    dimension: visual_quality
+    severity: major
+    title: All images missing alt text
+    description: When every image lacks alt text, the product is invisible to screen readers and loses all image-based SEO signals. This affects accessibility compliance and organic image search traffic.
+    deduction: 5
+    recommendation: Add descriptive alt text to every image — include product name, color, angle, and key visual detail.
+
