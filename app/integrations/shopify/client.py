@@ -27,6 +27,8 @@ PRODUCT_BULK_QUERY = """
         featuredImage {
           url
           altText
+          width
+          height
         }
         images {
           edges {
@@ -35,6 +37,8 @@ PRODUCT_BULK_QUERY = """
               id
               url
               altText
+              width
+              height
             }
           }
         }

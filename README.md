@@ -1,16 +1,18 @@
-# Product Listing Quality Engine
+# Catalog Quality Agent
 
-Audit ecommerce product listings, score them on a 100-point scale, and get explainable, actionable fixes. Built for Shopify stores with a deterministic rule engine — no LLM black boxes in the scoring path.
+Audit ecommerce product listings, score them on a 100-point scale, and get explainable, actionable fixes. V2 is built around a public store crawler: merchants can paste a store URL, get a product-by-product fix plan, and avoid sharing Shopify or model-provider API keys.
 
 ## What It Does
 
 - **Scores** any product 0–100 across 5 quality dimensions with a letter grade (A–F)
 - **Explains** every deduction with evidence — what failed and why
-- **Integrates** with Shopify via the Admin GraphQL bulk API to score your entire catalog
+- **Crawls** public ecommerce stores and discovers product pages without store access
 - **Analyzes** any live product URL and scores it in seconds
+- **Builds** a prioritized Catalog Fix Plan with worst products, top issues, and quick wins
+- **Integrates** with Shopify via the Admin GraphQL bulk API when direct catalog sync is needed
 - **Suggests** safe AI-generated fixes for SEO title, meta description, tags, alt text, and category
 - **Rewrites** product titles, descriptions, and SEO fields with streaming AI
-- **Exports** scores and suggestions to CSV or JSON for team review
+- **Exports** scores and suggestions to CSV, XLSX, or JSON for team review
 
 ## Score Dimensions
 
@@ -28,8 +30,8 @@ Grades: **A** (90–100) · **B** (75–89) · **C** (60–74) · **D** (45–59
 
 - Python 3.10 or higher
 - A Shopify custom app with `read_products` and `read_inventory` scopes (for Shopify integration)
-- An Anthropic API key (for URL analysis and AI rewrite)
-- An OpenAI API key — optional, enables AI-generated suggestions
+- An OpenAI API key for backend-owned v2 public audits and AI suggestions
+- An Anthropic API key is optional as a fallback and for the current streaming rewrite panel
 
 ## Quick Start
 
@@ -54,23 +56,15 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Open `.env` and fill in your credentials. At minimum set `ANTHROPIC_API_KEY`. Shopify fields are only needed for the Shopify bulk integration.
+Open `.env` and set `OPENAI_API_KEY`. Users of the app should not provide their own model-provider keys. Shopify fields are only needed for the optional Shopify bulk integration.
 
-**4. Train the ML priority model (first run only)**
-
-```powershell
-python -m app.ml.train_model
-```
-
-This trains a lightweight model that predicts which products will have the biggest score improvement after fixes. Takes under 10 seconds.
-
-**5. Start the server**
+**4. Start the server**
 
 ```powershell
 .\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8010
 ```
 
-**6. Open the dashboard**
+**5. Open the dashboard**
 
 ```
 http://127.0.0.1:8010
@@ -78,7 +72,11 @@ http://127.0.0.1:8010
 
 ## API Documentation
 
-Interactive docs with try-it-out for every endpoint:
+Interactive docs are disabled by default for the market-facing app. Enable them only for local development:
+
+```powershell
+$env:ENABLE_API_DOCS="true"
+```
 
 - **Swagger UI:** `http://127.0.0.1:8010/docs`
 - **ReDoc:** `http://127.0.0.1:8010/redoc`
@@ -96,16 +94,31 @@ Interactive docs with try-it-out for every endpoint:
 - `POST /shopify/products/bulk/import` — download, normalize, and score a completed operation
 - `POST /shopify/products/bulk/run` — start + wait + score in one request (recommended for smaller stores)
 
-**Dashboard & AI**
+**Dashboard, Public Audit & AI**
 - `GET /` — web dashboard with demo products
 - `POST /api/analyze-url` — extract and score a product from any live URL
 - `POST /api/crawl-store` — crawl a store and score all products
+- `POST /api/audit/finalize` — create a prioritized Catalog Fix Plan and CSV/XLSX exports
 - `POST /api/rewrite/{product_id}` — streaming AI product rewrite
 - `POST /suggestions/review-export` — export AI suggestions for human review
 
 **Exports**
 - `GET /exports` — list all export files
 - `GET /exports/{filename}` — download an export
+
+## Deploy
+
+The recommended beta deployment is Render using the included `Dockerfile` and `render.yaml`.
+
+1. Push this repo to GitHub.
+2. In Render, create a new Blueprint from the repo.
+3. When Render asks for secrets, add `OPENAI_API_KEY`.
+4. Keep `ENABLE_API_DOCS=false` for the public app.
+5. After deploy, open the generated `onrender.com` URL and test `/health`.
+
+The Blueprint attaches a small persistent disk at `/app/data` so exports, audit logs, and the local cache survive deploys. For heavier production use, move product cache/audit runs from SQLite to Postgres and run crawls in a background worker.
+
+Vercel is not the recommended host for this version. It can run Python functions, but this app is a stateful FastAPI service with public crawling, streaming responses, generated exports, and data files. A container web service is a cleaner fit.
 
 ## Score a Product via API
 
@@ -183,18 +196,17 @@ app/
   api/          # FastAPI routes and dashboard
   core/         # Config and logging
   models/       # Pydantic schemas
-  scoring/      # 27-rule deterministic scoring engine
+  scoring/      # 27-rule deterministic scoring engine + priority formula
   rules/        # YAML rule definitions
   integrations/ # Shopify GraphQL client and store crawler
   ai/           # Suggestion generator and product rewriter
-  ml/           # Priority scoring model
-  services/     # Exporters and audit log
+  services/     # Exporters, audit log, SQLite product cache
   utils/        # Text utilities
 data/
   raw/          # Downloaded Shopify JSONL files
   normalized/   # Normalized product JSON
-  exports/      # CSV/JSON score exports
-models/         # Trained ML model (priority_model.pkl)
+  exports/      # CSV/XLSX/JSON score exports
+  cache.db      # SQLite cache (auto-created, git-ignored)
 ```
 
 ## Environment Variables
@@ -203,12 +215,14 @@ Copy `.env.example` to `.env`. Never commit `.env` — it is excluded by `.gitig
 
 | Variable | Required | Description |
 |---|---|---|
-| `ANTHROPIC_API_KEY` | Yes (for URL analysis and rewrite) | Anthropic API key |
+| `ENABLE_API_DOCS` | No | Defaults to `false`; set `true` locally to expose `/docs`, `/redoc`, and `/openapi.json` |
+| `AI_PROVIDER` | No | Defaults to `openai`; falls back to Anthropic if configured |
+| `OPENAI_API_KEY` | Yes (for v2 audits and suggestions) | Backend-owned OpenAI API key |
+| `OPENAI_MODEL` | No | Defaults to `gpt-5-mini` |
+| `ANTHROPIC_API_KEY` | No | Optional fallback and current streaming rewrite key |
 | `ANTHROPIC_MODEL` | No | Defaults to `claude-haiku-4-5-20251001` |
 | `SHOPIFY_SHOP_DOMAIN` | Yes (for Shopify integration) | e.g. `your-store.myshopify.com` |
 | `SHOPIFY_ADMIN_ACCESS_TOKEN` | Yes (for Shopify integration) | Admin API token from a custom app |
 | `SHOPIFY_API_VERSION` | No | Defaults to `2026-01` |
-| `OPENAI_API_KEY` | No | Enables AI-generated suggestions |
-| `OPENAI_MODEL` | No | Defaults to `gpt-4o` |
 | `EXPORT_DIR` | No | Defaults to `data/exports` |
 | `AUDIT_LOG_PATH` | No | Defaults to `data/normalized/scoring_events.jsonl` |

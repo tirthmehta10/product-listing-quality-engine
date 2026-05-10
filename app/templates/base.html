@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}Product Quality Engine{% endblock %}</title>
+  <title>{% block title %}Catalog Quality Agent{% endblock %}</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -93,15 +93,17 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
           </svg>
         </div>
-        <span class="font-semibold text-slate-100 group-hover:text-white transition-colors">Quality Engine</span>
-        <span class="hidden sm:block px-2 py-0.5 text-xs rounded-full font-medium" style="background:rgba(99,102,241,.2);color:#818cf8;border:1px solid rgba(99,102,241,.3)">Phase 2</span>
+        <span class="font-semibold text-slate-100 group-hover:text-white transition-colors">Catalog Quality Agent</span>
+        <span class="hidden sm:block px-2 py-0.5 text-xs rounded-full font-medium" style="background:rgba(99,102,241,.2);color:#818cf8;border:1px solid rgba(99,102,241,.3)">Beta</span>
       </a>
       <div class="flex items-center gap-4">
         <a href="/" class="text-sm text-slate-400 hover:text-slate-200 transition-colors {% block nav_dashboard %}{% endblock %}">Dashboard</a>
+        {% if enable_api_docs %}
         <a href="/docs" target="_blank" class="text-sm text-slate-400 hover:text-slate-200 transition-colors">API Docs</a>
+        {% endif %}
         <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium" style="background:rgba(16,185,129,.1);color:#34d399;border:1px solid rgba(16,185,129,.2)">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          Opus 4.7
+          V2 Audit
         </div>
       </div>
     </div>

@@ -9,17 +9,22 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
-from app.ml.predict import impact_level as ml_impact, predict_priority
+from app.integrations.crawler.http import CrawlerConfig, CrawlerError, RateLimiter
+from app.scoring.priority import impact_level as ml_impact, predict_priority
 from app.models.product import Product, ProductImage, ProductVariant
 from app.models.score import ProductScore
 from app.scoring.engine import ScoreEngine
+from app.services.exporter import ScoreExportService
+from app.services.fix_plan import build_fix_plan
+from app.services.product_cache import get_product_cache
 from app.services.suggestion_review import load_products_from_normalized_json, latest_normalized_products_path
 
 router = APIRouter()
 templates = Jinja2Templates(directory="app/templates")
 
-# In-memory cache: product_id -> (Product, ProductScore)
-_demo_cache: dict[str, tuple[Product, ProductScore]] = {}
+# SQLite-backed cache: product_id -> (Product, ProductScore)
+# Survives server restart, dedups across sessions.
+_product_cache = get_product_cache()
 
 DEMO_PRODUCT_DATA = [
     {
@@ -271,8 +276,8 @@ def get_score_engine() -> ScoreEngine:
 
 
 def _load_demo_scores() -> dict[str, tuple[Product, ProductScore]]:
-    if _demo_cache:
-        return _demo_cache
+    if _product_cache.has_any(source="demo"):
+        return {pid: pair for pid, pair in _product_cache.items() if pair[0].id.startswith("demo-")}
 
     engine = get_score_engine()
     for data in DEMO_PRODUCT_DATA:
@@ -295,9 +300,9 @@ def _load_demo_scores() -> dict[str, tuple[Product, ProductScore]]:
             handle=data.get("handle"),
         )
         score = engine.score_product(product)
-        _demo_cache[product.id] = (product, score)
+        _product_cache.put(product, score, source="demo")
 
-    return _demo_cache
+    return {pid: pair for pid, pair in _product_cache.items() if pair[0].id.startswith("demo-")}
 
 
 def _catalog_stats(scores: list[ProductScore]) -> dict:
@@ -372,13 +377,13 @@ def _build_products_data(cache: dict, use_image_fallbacks: bool = False, source:
     return products_data
 
 
-def _latest_export_url(prefix: str) -> str | None:
+def _latest_export_url(prefix: str, ext: str = "csv") -> str | None:
     export_dir = Path("data/exports")
     if not export_dir.exists():
         return None
     candidates = [
         path
-        for path in export_dir.glob(f"{prefix}*.csv")
+        for path in export_dir.glob(f"{prefix}*.{ext}")
         if path.is_file()
     ]
     if not candidates:
@@ -387,13 +392,34 @@ def _latest_export_url(prefix: str) -> str | None:
     return f"/exports/{latest.name}"
 
 
+def _ai_extraction_credentials(settings: Settings, anthropic_override: str = "") -> tuple[str, str, str]:
+    """Return provider, key, model for public URL/store extraction."""
+    if settings.ai_provider == "openai" and settings.openai_api_key:
+        return "openai", settings.openai_api_key, settings.openai_model
+    api_key = anthropic_override or settings.anthropic_api_key
+    if api_key:
+        return "anthropic", api_key, settings.anthropic_model
+    if settings.openai_api_key:
+        return "openai", settings.openai_api_key, settings.openai_model
+    raise HTTPException(
+        status_code=400,
+        detail="Set OPENAI_API_KEY in .env for v2 audits, or set ANTHROPIC_API_KEY as a fallback.",
+    )
+
+
 @router.get("/", response_class=HTMLResponse)
 async def dashboard(request: Request, settings: Settings = Depends(get_settings)):
     # Clean slate — products load dynamically via URL analyzer
     empty_stats = {"total": 0, "avg_score": 0, "at_risk": 0, "top_issue": "—", "grade_dist": {"A": 0, "B": 0, "C": 0, "D": 0, "F": 0}}
     return templates.TemplateResponse(request, "dashboard.html", {
         "grade_colors": GRADE_COLORS,
+        "has_ai_key": bool(settings.openai_api_key or settings.anthropic_api_key),
         "has_anthropic_key": bool(settings.anthropic_api_key),
+        "ai_provider": "OpenAI" if settings.openai_api_key else ("Anthropic" if settings.anthropic_api_key else "AI"),
+        "is_demo": True,
+        "has_shopify": bool(settings.shopify_shop_domain and settings.shopify_admin_access_token),
+        "shop_domain": settings.shopify_shop_domain,
+        "enable_api_docs": settings.enable_api_docs,
         "stats": empty_stats,
         "latest_score_export_url": _latest_export_url("product_scores_"),
         "latest_review_export_url": _latest_export_url("product_suggestion_review_"),
@@ -474,13 +500,16 @@ def _get_full_cache() -> dict[str, tuple[Product, ProductScore]]:
     """Return merged cache: Shopify products (if synced) + demo/URL-analyzed products."""
     engine = get_score_engine()
     shopify = _load_shopify_scores(engine)
+    persisted = _product_cache.all()
     if shopify:
         merged = dict(shopify)
-        for k, v in _demo_cache.items():
+        for k, v in persisted.items():
             if k not in merged:
                 merged[k] = v
         return merged
-    return _load_demo_scores()
+    if not persisted:
+        return _load_demo_scores()
+    return persisted
 
 
 @router.get("/product/{product_id}", response_class=HTMLResponse)
@@ -530,6 +559,7 @@ async def product_detail(
         "issues": issues_data,
         "image_url": (product.images[0].url if product.images else None) or IMAGE_FALLBACKS.get(product_id, ""),
         "has_anthropic_key": bool(settings.anthropic_api_key),
+        "enable_api_docs": settings.enable_api_docs,
         "product_json": product.model_dump_json(),
     })
 
@@ -576,9 +606,7 @@ async def analyze_url(
 ):
     from app.integrations.crawler.extractor import extract_product_from_url
 
-    api_key = body.anthropic_api_key or settings.anthropic_api_key
-    if not api_key:
-        raise HTTPException(status_code=400, detail="Anthropic API key required to analyze URLs.")
+    provider, api_key, model = _ai_extraction_credentials(settings, body.anthropic_api_key)
 
     url = body.url.strip()
     if not url.startswith("http"):
@@ -594,12 +622,17 @@ async def analyze_url(
 
     try:
         engine = get_score_engine()
-        product, raw_fields = await extract_product_from_url(url, api_key, model=settings.anthropic_model)
+        crawler_cfg = CrawlerConfig.from_settings(settings)
+        product, raw_fields = await extract_product_from_url(
+            url, api_key, model=model, provider=provider, config=crawler_cfg
+        )
         score = engine.score_product(product)
 
-        # Cache so product detail page can load it
+        # Cache so product detail page can load it (survives restart)
         url_id = _url_safe_id(product)
-        _demo_cache[url_id] = (product, score)
+        cached_product = product.model_copy(update={"id": url_id})
+        score.product_id = url_id
+        _product_cache.put(cached_product, score, source="url")
 
         bucket_data = []
         for dim, label in BUCKET_LABELS.items():
@@ -647,6 +680,8 @@ async def analyze_url(
         raise HTTPException(status_code=422, detail=f"Could not fetch URL ({e.response.status_code}). Make sure the URL is a public product page.")
     except httpx.RequestError as e:
         raise HTTPException(status_code=422, detail=f"Network error fetching URL: {str(e)}")
+    except CrawlerError as e:
+        raise HTTPException(status_code=422, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Extraction failed: {str(e)}")
 
@@ -654,6 +689,51 @@ async def analyze_url(
 class CrawlStoreRequest(BaseModel):
     url: str
     max_products: int = 20
+
+
+class AuditFinalizeRequest(BaseModel):
+    product_ids: list[str] | None = None
+    store_url: str | None = None
+    failures: list[dict] | None = None
+
+
+@router.post("/api/audit/finalize")
+async def audit_finalize(
+    body: AuditFinalizeRequest,
+    settings: Settings = Depends(get_settings),
+):
+    """
+    Materialize a Fix Plan + CSV/XLSX exports from products currently in the
+    in-memory cache (populated by /api/analyze-url and /api/crawl-store).
+    """
+    cache = _get_full_cache()
+    if not cache:
+        raise HTTPException(status_code=400, detail="No products available — run a URL audit or store crawl first.")
+
+    if body.product_ids:
+        pairs = [cache[pid] for pid in body.product_ids if pid in cache]
+    else:
+        pairs = list(cache.values())
+
+    if not pairs:
+        raise HTTPException(status_code=404, detail="None of the requested products were found in the audit cache.")
+
+    fix_plan = build_fix_plan(
+        pairs,
+        failures=body.failures or [],
+        store_url=body.store_url,
+    )
+
+    export_service = ScoreExportService(settings.export_dir)
+    scores_only = [score for _, score in pairs]
+    csv_path = export_service.export(scores_only, "csv", filename_prefix="store_audit")
+    xlsx_path = export_service.export(scores_only, "xlsx", filename_prefix="store_audit")
+
+    fix_plan["export_urls"] = {
+        "csv": f"/exports/{csv_path.name}",
+        "xlsx": f"/exports/{xlsx_path.name}",
+    }
+    return fix_plan
 
 
 @router.post("/api/crawl-store")
@@ -665,9 +745,7 @@ async def crawl_store(
     from app.integrations.crawler.extractor import extract_product_from_url
     from app.integrations.crawler.store_crawler import find_product_urls
 
-    api_key = settings.anthropic_api_key
-    if not api_key:
-        raise HTTPException(status_code=400, detail="Anthropic API key required in .env")
+    provider, api_key, model = _ai_extraction_credentials(settings)
 
     url = body.url.strip()
     if not url.startswith("http"):
@@ -675,11 +753,19 @@ async def crawl_store(
 
     engine = get_score_engine()
     max_products = max(1, min(body.max_products, 100))
+    crawler_cfg = CrawlerConfig.from_settings(settings)
+    limiter = RateLimiter(crawler_cfg.requests_per_second)
 
     async def generate():
         # Step 1: Discover product URLs
         try:
-            product_urls = await find_product_urls(url, max_products=max_products)
+            product_urls = await find_product_urls(
+                url, max_products=max_products, config=crawler_cfg, limiter=limiter
+            )
+        except CrawlerError as e:
+            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+            yield "data: [DONE]\n\n"
+            return
         except Exception as e:
             yield f"data: {json.dumps({'type': 'error', 'message': f'Could not crawl store: {e}'})}\n\n"
             yield "data: [DONE]\n\n"
@@ -705,14 +791,16 @@ async def crawl_store(
 
             try:
                 product, raw_fields = await extract_product_from_url(
-                    product_url, api_key, model=settings.anthropic_model
+                    product_url, api_key, model=model, provider=provider,
+                    config=crawler_cfg, limiter=limiter,
                 )
                 score = engine.score_product(product)
                 url_id = _url_safe_id(product)
 
-                # Skip if this product handle is already in cache from a prior crawl
-                # (overwrite is fine — gives fresh data)
-                _demo_cache[url_id] = (product, score)
+                # Persist to cache so this URL doesn't get re-extracted next session
+                cached_product = product.model_copy(update={"id": url_id})
+                score.product_id = url_id
+                _product_cache.put(cached_product, score, source="url")
 
                 image_url = (product.images[0].url if product.images else None) or raw_fields.get('image_url') or ''
                 priority = predict_priority(product, score)

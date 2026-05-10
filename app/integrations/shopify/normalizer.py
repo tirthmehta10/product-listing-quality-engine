@@ -108,7 +108,14 @@ class ShopifyProductNormalizer:
             if not url or url in seen_urls:
                 continue
             seen_urls.add(url)
-            normalized.append(ProductImage(url=url, alt_text=image.get("altText") or image.get("alt_text")))
+            normalized.append(
+                ProductImage(
+                    url=url,
+                    alt_text=image.get("altText") or image.get("alt_text"),
+                    width=image.get("width"),
+                    height=image.get("height"),
+                )
+            )
         return normalized
 
     def _variants(self, record: Dict[str, Any]) -> List[ProductVariant]:

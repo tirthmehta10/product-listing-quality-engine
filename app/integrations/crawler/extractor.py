@@ -3,9 +3,10 @@ import json
 import re
 from urllib.parse import urlparse
 
-import anthropic
 import httpx
+import anthropic
 
+from app.integrations.crawler.http import CrawlerConfig, RateLimiter, fetch_with_retry, make_client
 from app.models.product import Product, ProductImage, ProductVariant
 
 
@@ -14,6 +15,17 @@ FETCH_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "en-US,en;q=0.9",
 }
+
+
+def _default_config() -> CrawlerConfig:
+    return CrawlerConfig(
+        user_agent=FETCH_HEADERS["User-Agent"],
+        timeout_seconds=20.0,
+        max_retries=2,
+        retry_backoff_seconds=1.5,
+        requests_per_second=0.0,
+        respect_robots_txt=False,
+    )
 
 EXTRACT_PROMPT = """\
 You are a product data extraction expert. Analyze this ecommerce webpage and extract every piece of product information you can find.
@@ -37,6 +49,8 @@ Extract ALL available product data and return ONLY a valid JSON object with thes
   "seo_description": "meta description content or null",
   "image_url": "main product image URL (absolute)",
   "image_alt_text": "alt text of main image or null",
+  "image_width": 1200,
+  "image_height": 1200,
   "has_multiple_images": true,
   "has_multiple_variants": false,
   "inventory_visible": false
@@ -47,6 +61,7 @@ Rules:
 - tags: infer from category, materials, use-case, audience visible on the page
 - price: numeric only (no currency symbol)
 - image_url: must be absolute URL starting with http
+- image_width/image_height: use image HTML attributes, srcset hints, or null if unknown
 - seo_title: extract from <title> tag
 - seo_description: extract from <meta name="description">
 - has_multiple_images: true if you see multiple product images or image gallery
@@ -57,9 +72,14 @@ Return ONLY the JSON object, no explanation.\
 """
 
 
-async def fetch_html(url: str) -> str:
-    async with httpx.AsyncClient(headers=FETCH_HEADERS, follow_redirects=True, timeout=15) as client:
-        response = await client.get(url)
+async def fetch_html(
+    url: str,
+    config: CrawlerConfig | None = None,
+    limiter: RateLimiter | None = None,
+) -> str:
+    cfg = config or _default_config()
+    async with make_client(cfg) as client:
+        response = await fetch_with_retry(client, url, cfg, limiter=limiter)
         response.raise_for_status()
         return response.text
 
@@ -73,7 +93,7 @@ def _clean_html(html: str) -> str:
     text = re.sub(r"<[^>]+>", " ", html)
     # Collapse whitespace
     text = re.sub(r"\s+", " ", text).strip()
-    return text[:40000]  # cap at 40K chars for Opus context
+    return text[:40000]  # cap context sent to the extraction model
 
 
 def _url_to_product_id(url: str) -> str:
@@ -92,15 +112,84 @@ def _extract_meta_tags(html: str) -> dict:
     }
 
 
-async def extract_product_from_url(url: str, api_key: str, model: str = "claude-opus-4-7") -> tuple[Product, dict]:
-    """
-    Fetches a URL and uses Opus 4.7 with extended thinking to extract product data.
-    Returns (Product, raw_fields_dict).
-    """
-    html = await fetch_html(url)
-    meta = _extract_meta_tags(html)
-    cleaned = _clean_html(html)
+async def _extract_fields_with_openai(url: str, html: str, api_key: str, model: str) -> dict:
+    schema = {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {
+            "title": {"type": ["string", "null"]},
+            "vendor": {"type": ["string", "null"]},
+            "description": {"type": ["string", "null"]},
+            "price": {"type": ["number", "null"]},
+            "sku": {"type": ["string", "null"]},
+            "category": {"type": ["string", "null"]},
+            "tags": {"type": "array", "items": {"type": "string"}},
+            "seo_title": {"type": ["string", "null"]},
+            "seo_description": {"type": ["string", "null"]},
+            "image_url": {"type": ["string", "null"]},
+            "image_alt_text": {"type": ["string", "null"]},
+            "image_width": {"type": ["integer", "null"]},
+            "image_height": {"type": ["integer", "null"]},
+            "has_multiple_images": {"type": "boolean"},
+            "has_multiple_variants": {"type": "boolean"},
+            "inventory_visible": {"type": "boolean"},
+        },
+        "required": [
+            "title",
+            "vendor",
+            "description",
+            "price",
+            "sku",
+            "category",
+            "tags",
+            "seo_title",
+            "seo_description",
+            "image_url",
+            "image_alt_text",
+            "image_width",
+            "image_height",
+            "has_multiple_images",
+            "has_multiple_variants",
+            "inventory_visible",
+        ],
+    }
+    payload = {
+        "model": model,
+        "instructions": (
+            "You extract normalized ecommerce product data from public product page text. "
+            "Use only visible page evidence. Do not invent product facts. Return JSON only."
+        ),
+        "input": EXTRACT_PROMPT.format(url=url, html=html),
+        "text": {
+            "format": {
+                "type": "json_schema",
+                "name": "product_page_extraction",
+                "strict": True,
+                "schema": schema,
+            }
+        },
+    }
+    headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+    async with httpx.AsyncClient(timeout=60) as client:
+        response = await client.post("https://api.openai.com/v1/responses", json=payload, headers=headers)
+        response.raise_for_status()
+        data = response.json()
 
+    output_text = data.get("output_text")
+    if not output_text:
+        for item in data.get("output", []):
+            for content in item.get("content", []):
+                if content.get("type") in {"output_text", "text"} and content.get("text"):
+                    output_text = content["text"]
+                    break
+            if output_text:
+                break
+    if not output_text:
+        return {}
+    return json.loads(output_text)
+
+
+async def _extract_fields_with_anthropic(url: str, html: str, api_key: str, model: str) -> dict:
     client = anthropic.AsyncAnthropic(api_key=api_key)
 
     supports_thinking = "opus" in model or "sonnet" in model
@@ -111,19 +200,17 @@ async def extract_product_from_url(url: str, api_key: str, model: str = "claude-
         max_tokens=4096,
         messages=[{
             "role": "user",
-            "content": EXTRACT_PROMPT.format(url=url, html=cleaned),
+            "content": EXTRACT_PROMPT.format(url=url, html=html),
         }],
         **extra,
     )
 
-    # Find the text block in response
     result_text = ""
     for block in response.content:
         if block.type == "text":
             result_text = block.text
             break
 
-    # Robustly extract JSON — find first { to last } to handle truncated responses
     cleaned_json = result_text.strip()
     if cleaned_json.startswith("```"):
         lines = cleaned_json.split("\n")
@@ -132,20 +219,40 @@ async def extract_product_from_url(url: str, api_key: str, model: str = "claude-
         cleaned_json = cleaned_json[: cleaned_json.rfind("```")]
     cleaned_json = cleaned_json.strip()
 
-    # Find outermost JSON object even if response has extra text
     start = cleaned_json.find("{")
     end = cleaned_json.rfind("}")
     if start != -1 and end != -1:
         cleaned_json = cleaned_json[start:end + 1]
 
     try:
-        fields = json.loads(cleaned_json)
+        return json.loads(cleaned_json)
     except json.JSONDecodeError:
-        # Last resort: try to fix truncated JSON by appending closing braces
         try:
-            fields = json.loads(cleaned_json + "}")
+            return json.loads(cleaned_json + "}")
         except Exception:
-            fields = {}
+            return {}
+
+
+async def extract_product_from_url(
+    url: str,
+    api_key: str,
+    model: str = "gpt-5-mini",
+    provider: str = "openai",
+    config: CrawlerConfig | None = None,
+    limiter: RateLimiter | None = None,
+) -> tuple[Product, dict]:
+    """
+    Fetches a URL and uses the configured backend AI provider to extract product data.
+    Returns (Product, raw_fields_dict).
+    """
+    html = await fetch_html(url, config=config, limiter=limiter)
+    meta = _extract_meta_tags(html)
+    cleaned = _clean_html(html)
+
+    if provider == "anthropic":
+        fields = await _extract_fields_with_anthropic(url, cleaned, api_key, model)
+    else:
+        fields = await _extract_fields_with_openai(url, cleaned, api_key, model)
 
     # Override seo fields with raw meta if AI missed them
     if not fields.get("seo_title") and meta["seo_title"]:
@@ -159,7 +266,14 @@ async def extract_product_from_url(url: str, api_key: str, model: str = "claude-
 
     images: list[ProductImage] = []
     if fields.get("image_url"):
-        images.append(ProductImage(url=fields["image_url"], alt_text=fields.get("image_alt_text")))
+        images.append(
+            ProductImage(
+                url=fields["image_url"],
+                alt_text=fields.get("image_alt_text"),
+                width=fields.get("image_width"),
+                height=fields.get("image_height"),
+            )
+        )
     elif meta.get("og_image"):
         images.append(ProductImage(url=meta["og_image"], alt_text=None))
     if fields.get("has_multiple_images"):

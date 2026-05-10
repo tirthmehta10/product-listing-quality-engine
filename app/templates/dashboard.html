@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Catalog Quality Dashboard — Product Quality Engine{% endblock %}
+{% block title %}Catalog Quality Dashboard — Catalog Quality Agent{% endblock %}
 {% block nav_dashboard %}font-semibold text-white{% endblock %}
 
 {% block content %}
@@ -10,7 +10,7 @@
     <div class="flex items-start justify-between flex-wrap gap-4">
       <div>
         <h1 class="text-2xl font-bold text-white mb-1">Catalog Quality Dashboard</h1>
-        <p class="text-slate-400 text-sm">{{ stats.total }} products audited{% if not is_demo %} from your store{% endif %} · Powered by deterministic rules + <span style="color:#818cf8">Opus 4.7</span></p>
+        <p class="text-slate-400 text-sm">{{ stats.total }} products audited{% if not is_demo %} from your store{% endif %} · Public crawler + deterministic rules{% if has_ai_key %} + <span style="color:#818cf8">{{ ai_provider }}</span>{% endif %}</p>
       </div>
       <div class="flex gap-3 flex-wrap">
         {% if latest_score_export_url %}
@@ -61,7 +61,7 @@
             <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
           </div>
           <p class="font-semibold text-white text-sm">Analyze Any Product URL</p>
-          <span class="px-2 py-0.5 rounded-full text-xs font-medium" style="background:rgba(99,102,241,.2);color:#818cf8;border:1px solid rgba(99,102,241,.3)">Powered by Opus 4.7</span>
+          <span class="px-2 py-0.5 rounded-full text-xs font-medium" style="background:rgba(99,102,241,.2);color:#818cf8;border:1px solid rgba(99,102,241,.3)">Powered by {{ ai_provider }}</span>
         </div>
         <p class="text-slate-400 text-xs mb-4">
           Paste a <strong class="text-slate-300">single product URL</strong> for instant analysis, or paste a <strong class="text-slate-300">store homepage</strong> to auto-discover a review batch.
@@ -84,10 +84,10 @@
                 x-text="n"></button>
             </template>
           </div>
-          {% if not has_anthropic_key %}
+          {% if not has_ai_key %}
           <div class="flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs text-amber-400 border border-amber-800/40 whitespace-nowrap" style="background:rgba(245,158,11,.08)">
             <svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
-            Add ANTHROPIC_API_KEY to .env
+            Add OPENAI_API_KEY to .env
           </div>
           {% endif %}
           <button @click="analyze()" :disabled="!url || loading" class="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
@@ -159,7 +159,119 @@
 
         <!-- Bulk done summary -->
         <div x-show="bulkDone" x-transition class="mt-4 px-4 py-3 rounded-lg border border-emerald-800/40 text-xs text-emerald-400" style="background:rgba(16,185,129,.08)">
-          <span x-text="`✓ Done! ${bulkProgress} products analyzed and added to the catalog below.`"></span>
+          <span x-text="`✓ Done! ${bulkProgress} products analyzed. Generating fix plan…`"></span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fix Plan Section -->
+  <div x-show="fixPlan" x-transition class="mb-8">
+    <div class="rounded-2xl p-6" style="background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.06));border:1px solid rgba(99,102,241,.25)">
+      <div class="flex items-start justify-between flex-wrap gap-4 mb-5">
+        <div>
+          <div class="flex items-center gap-2 mb-1">
+            <h2 class="text-lg font-bold text-white">Catalog Fix Plan</h2>
+            <span class="px-2 py-0.5 rounded-full text-xs font-semibold" style="background:rgba(34,197,94,.15);color:#4ade80;border:1px solid rgba(34,197,94,.3)" x-text="`Health ${fixPlan?.summary?.store_health_score}/100`"></span>
+          </div>
+          <p class="text-xs text-slate-400" x-text="`${fixPlan?.summary?.products_audited} products audited · ${fixPlan?.summary?.at_risk_count} at risk` + (fixPlan?.summary?.products_failed ? ` · ${fixPlan.summary.products_failed} failed to fetch` : '')"></p>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <a x-show="fixPlan?.export_urls?.csv" :href="fixPlan?.export_urls?.csv" download class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all" style="background:linear-gradient(135deg,#0891b2,#06b6d4)">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h6l6 6v10a2 2 0 01-2 2z"/></svg>
+            Download CSV
+          </a>
+          <a x-show="fixPlan?.export_urls?.xlsx" :href="fixPlan?.export_urls?.xlsx" download class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all" style="background:linear-gradient(135deg,#16a34a,#22c55e)">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-6 4h6M9 9h1M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z"/></svg>
+            Download Excel
+          </a>
+          <button @click="generateFixPlan()" :disabled="finalizing" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-300 border border-slate-700 hover:border-slate-500 hover:text-white transition-all disabled:opacity-50">
+            <svg class="w-4 h-4" :class="finalizing ? 'animate-spin' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            <span x-text="finalizing ? 'Refreshing…' : 'Refresh'"></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+
+        <!-- Top issues -->
+        <div class="lg:col-span-2 rounded-xl p-5" style="background:rgba(15,23,42,.7);border:1px solid rgba(51,65,85,.6)">
+          <div class="flex items-center gap-2 mb-3">
+            <span class="w-1 h-4 rounded-full bg-orange-500"></span>
+            <h3 class="text-sm font-semibold text-white">Top Repeated Issues</h3>
+          </div>
+          <div class="space-y-2.5">
+            <template x-for="issue in (fixPlan?.top_issues || [])" :key="issue.title">
+              <div class="flex items-start gap-3 p-3 rounded-lg" style="background:rgba(30,41,59,.5);border:1px solid rgba(51,65,85,.4)">
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold flex-shrink-0"
+                  :class="issue.severity === 'critical' ? 'pill-critical' : issue.severity === 'major' ? 'pill-major' : 'pill-minor'"
+                  x-text="issue.count"></span>
+                <div class="flex-1 min-w-0">
+                  <p class="text-sm text-slate-200 font-medium" x-text="issue.title"></p>
+                  <p class="text-xs text-slate-500 mt-0.5" x-text="issue.recommendation"></p>
+                </div>
+                <span class="text-xs text-red-400 font-semibold flex-shrink-0" x-text="`-${issue.total_deduction} pts`"></span>
+              </div>
+            </template>
+            <p x-show="!fixPlan?.top_issues?.length" class="text-xs text-slate-500 italic">No issues detected — your catalog is clean.</p>
+          </div>
+        </div>
+
+        <!-- Worst products + category gaps -->
+        <div class="space-y-5">
+          <div class="rounded-xl p-5" style="background:rgba(15,23,42,.7);border:1px solid rgba(51,65,85,.6)">
+            <div class="flex items-center gap-2 mb-3">
+              <span class="w-1 h-4 rounded-full bg-red-500"></span>
+              <h3 class="text-sm font-semibold text-white">Worst Products</h3>
+            </div>
+            <div class="space-y-2">
+              <template x-for="p in (fixPlan?.worst_products || []).slice(0, 5)" :key="p.product_id">
+                <a :href="`/product/${p.product_id}`" class="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-800/60 transition-colors">
+                  <div class="w-10 h-10 rounded bg-slate-800 flex-shrink-0 overflow-hidden">
+                    <img x-show="p.image_url" :src="p.image_url" class="w-full h-full object-cover" onerror="this.style.display='none'">
+                  </div>
+                  <div class="flex-1 min-w-0">
+                    <p class="text-xs text-slate-200 font-medium truncate" x-text="p.title"></p>
+                    <p class="text-xs text-slate-500 truncate" x-text="p.top_issue || `${p.issue_count} issues`"></p>
+                  </div>
+                  <span class="text-sm font-bold flex-shrink-0" :style="`color:${gradeColor(p.grade)}`" x-text="p.score"></span>
+                </a>
+              </template>
+              <p x-show="!fixPlan?.worst_products?.length" class="text-xs text-slate-500 italic">Nothing in the danger zone.</p>
+            </div>
+          </div>
+
+          <div class="rounded-xl p-5" style="background:rgba(15,23,42,.7);border:1px solid rgba(51,65,85,.6)">
+            <div class="flex items-center gap-2 mb-3">
+              <span class="w-1 h-4 rounded-full bg-cyan-500"></span>
+              <h3 class="text-sm font-semibold text-white">Category Gaps</h3>
+            </div>
+            <div class="space-y-2 text-xs">
+              <div class="flex items-center justify-between"><span class="text-slate-400">Image issues</span><span class="text-orange-400 font-semibold" x-text="fixPlan?.category_gaps?.image || 0"></span></div>
+              <div class="flex items-center justify-between"><span class="text-slate-400">SEO issues</span><span class="text-orange-400 font-semibold" x-text="fixPlan?.category_gaps?.seo || 0"></span></div>
+              <div class="flex items-center justify-between"><span class="text-slate-400">Schema issues</span><span class="text-orange-400 font-semibold" x-text="fixPlan?.category_gaps?.schema || 0"></span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick wins -->
+      <div x-show="fixPlan?.quick_wins?.length" class="mt-5 rounded-xl p-5" style="background:rgba(15,23,42,.7);border:1px solid rgba(34,197,94,.25)">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="w-1 h-4 rounded-full bg-emerald-500"></span>
+          <h3 class="text-sm font-semibold text-white">Quick Wins</h3>
+          <span class="text-xs text-slate-500">— low-effort fixes with the highest reach</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <template x-for="qw in (fixPlan?.quick_wins || [])" :key="qw.title">
+            <div class="rounded-lg p-3" style="background:rgba(16,185,129,.06);border:1px solid rgba(16,185,129,.25)">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs text-emerald-300 font-semibold" x-text="qw.title"></span>
+                <span class="text-xs text-emerald-400 font-bold" x-text="`${qw.affected_count}×`"></span>
+              </div>
+              <p class="text-xs text-slate-400" x-text="qw.recommendation"></p>
+            </div>
+          </template>
         </div>
       </div>
     </div>
@@ -187,11 +299,11 @@
       <p class="text-3xl font-bold" :style="`color:${gradeColor(dynStats.topGrade)}`" x-text="dynStats.topGrade || '—'"></p>
       <p class="text-xs text-slate-500 mt-1">Most common</p>
     </div>
-    <!-- ML Priority Stat -->
+    <!-- Fix Priority Stat -->
     <div class="rounded-xl p-5 border border-violet-700/40" style="background:linear-gradient(135deg,rgba(124,58,237,.12),rgba(139,92,246,.08))">
       <div class="flex items-center gap-1.5 mb-1">
-        <p class="text-xs text-violet-400 uppercase tracking-wider">ML Priority</p>
-        <span class="px-1.5 py-0.5 rounded text-xs font-bold" style="background:rgba(124,58,237,.25);color:#a78bfa">AI</span>
+        <p class="text-xs text-violet-400 uppercase tracking-wider">Fix Priority</p>
+        <span class="px-1.5 py-0.5 rounded text-xs font-bold" style="background:rgba(124,58,237,.25);color:#a78bfa">RULES</span>
       </div>
       <p class="text-3xl font-bold text-red-400" x-text="dynStats.highPriority"></p>
       <p class="text-xs text-slate-500 mt-1">High-impact fixes</p>
@@ -233,7 +345,7 @@
           </div>
           <div>
             <p class="font-semibold text-red-300 text-sm">Conversion Risk Detected</p>
-            <p class="text-slate-400 text-xs mt-0.5"><span class="text-orange-400 font-semibold" x-text="`${dynStats.atRisk} products`"></span> score below 70 — listings below 70 convert ~35–45% worse. Use <span style="color:#818cf8">Opus 4.7 Rewrite</span> to fix in seconds.</p>
+            <p class="text-slate-400 text-xs mt-0.5"><span class="text-orange-400 font-semibold" x-text="`${dynStats.atRisk} products`"></span> score below 70 — listings below 70 convert ~35–45% worse. Use the AI fix plan to decide what to repair first.</p>
           </div>
         </div>
       </div>
@@ -331,11 +443,11 @@
                 <div class="h-full rounded-full transition-all duration-500" :style="`width:${p.score}%;background:${p.grade_color}`"></div>
               </div>
             </div>
-            <!-- ML Priority Badge -->
+            <!-- Fix Priority Badge -->
             <template x-if="p.impact_level">
               <div class="flex items-center justify-between mb-3">
                 <div class="flex items-center gap-1.5">
-                  <span class="text-xs font-bold px-1.5 py-0.5 rounded" style="background:rgba(124,58,237,.25);color:#a78bfa;font-size:0.6rem">ML</span>
+                  <span class="text-xs font-bold px-1.5 py-0.5 rounded" style="background:rgba(124,58,237,.25);color:#a78bfa;font-size:0.6rem">FIX</span>
                   <span class="text-xs font-semibold"
                     :style="p.impact_level === 'High' ? 'color:#f87171' : p.impact_level === 'Medium' ? 'color:#fbbf24' : 'color:#34d399'"
                     x-text="`${p.impact_level} Priority`"></span>
@@ -367,6 +479,9 @@ function catalogDashboard() {
     search: '',
     sortBy: 'default',
     analyzedProducts: [],
+    fixPlan: null,
+    fixPlanError: null,
+    finalizing: false,
     chartInstance: null,
     dynStats: { total: 0, avg: 0, atRisk: 0, topGrade: '', highPriority: 0, gradeDist: {A:0,B:0,C:0,D:0,F:0} },
 
@@ -393,6 +508,9 @@ function catalogDashboard() {
           this.saveToStorage();
           this.updateStats();
         }
+      });
+      window.addEventListener('audit-complete', (e) => {
+        this.finalizeAudit(e.detail || {});
       });
     },
 
@@ -460,10 +578,39 @@ function catalogDashboard() {
       return filtered;
     },
 
+    async finalizeAudit(meta = {}) {
+      const productIds = this.analyzedProducts.map(p => p.product_id).filter(Boolean);
+      if (!productIds.length) return;
+      this.fixPlanError = null;
+      this.finalizing = true;
+      try {
+        const resp = await fetch('/api/audit/finalize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            product_ids: productIds,
+            store_url: meta.store_url || this.url || null,
+            failures: meta.failures || [],
+          }),
+        });
+        const data = await resp.json();
+        if (!resp.ok) throw new Error(data.detail || 'Could not create fix plan');
+        this.fixPlan = data;
+      } catch (e) {
+        this.fixPlanError = e.message;
+      } finally {
+        this.finalizing = false;
+      }
+    },
+
+    generateFixPlan() {
+      return this.finalizeAudit({});
+    },
+
   }
 }
 
-const HAS_SERVER_KEY = {{ 'true' if has_anthropic_key else 'false' }};
+const HAS_SERVER_KEY = {{ 'true' if has_ai_key else 'false' }};
 
 function urlAnalyzer() {
   return {
@@ -480,6 +627,8 @@ function urlAnalyzer() {
     bulkDone: false,
     crawlLimit: 20,
     crawlOptions: [20, 50, 100],
+    crawledProductIds: [],
+    crawlFailures: [],
 
     detectMode() {
       const u = this.url.trim();
@@ -504,7 +653,7 @@ function urlAnalyzer() {
 
     async analyzeSingle() {
       this.loading = true;
-      const msgs = ['Fetching page…', 'Claude reading content…', 'Extracting product data…', 'Scoring listing…'];
+      const msgs = ['Fetching page…', '{{ ai_provider }} reading content…', 'Extracting product data…', 'Scoring listing…'];
       let i = 0;
       const ticker = setInterval(() => { this.loadingMsg = msgs[Math.min(++i, msgs.length-1)]; }, 2500);
       try {
@@ -517,6 +666,7 @@ function urlAnalyzer() {
         if (!resp.ok) throw new Error(data.detail || 'Request failed');
         this.result = data;
         window.dispatchEvent(new CustomEvent('product-analyzed', { detail: data }));
+        window.dispatchEvent(new CustomEvent('audit-complete', { detail: { store_url: this.url } }));
       } catch (e) {
         this.error = e.message;
       } finally {
@@ -532,6 +682,8 @@ function urlAnalyzer() {
       this.bulkProgress = 0;
       this.bulkTotal = 0;
       this.bulkSkipped = 0;
+      this.crawledProductIds = [];
+      this.crawlFailures = [];
       this.loadingMsg = 'Discovering products…';
 
       try {
@@ -570,16 +722,23 @@ function urlAnalyzer() {
               if (evt.type === 'product') {
                 this.bulkProgress = evt.index;
                 this.loadingMsg = `Analyzing ${evt.index}/${evt.total}: ${evt.title?.slice(0, 40) || '…'}`;
+                this.crawledProductIds.push(evt.product_id);
                 window.dispatchEvent(new CustomEvent('product-analyzed', { detail: evt }));
               }
               if (evt.type === 'skip') {
                 this.bulkSkipped++;
                 this.bulkProgress = evt.index;
+                this.crawlFailures.push({ url: evt.url, error: evt.error });
               }
             } catch (_) {}
           }
         }
-        if (!this.error) this.bulkDone = true;
+        if (!this.error) {
+          this.bulkDone = true;
+          window.dispatchEvent(new CustomEvent('audit-complete', {
+            detail: { store_url: this.url, failures: this.crawlFailures }
+          }));
+        }
       } catch (e) {
         this.error = e.message;
       } finally {

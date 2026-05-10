@@ -16,6 +16,8 @@ from urllib.parse import parse_qs, urlparse, urlunparse
 
 import httpx
 
+from app.integrations.crawler.http import CrawlerConfig, RateLimiter, make_client
+
 FETCH_HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -23,6 +25,17 @@ FETCH_HEADERS = {
     ),
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
 }
+
+
+def _default_discovery_config() -> CrawlerConfig:
+    return CrawlerConfig(
+        user_agent=FETCH_HEADERS["User-Agent"],
+        timeout_seconds=15.0,
+        max_retries=1,
+        retry_backoff_seconds=1.0,
+        requests_per_second=0.0,
+        respect_robots_txt=False,
+    )
 
 # ── URL patterns ──────────────────────────────────────────────────────────────
 
@@ -130,7 +143,12 @@ def _detect_platform(html: str) -> str:
 
 # ── Main entry point ──────────────────────────────────────────────────────────
 
-async def find_product_urls(store_url: str, max_products: int = 20) -> list[str]:
+async def find_product_urls(
+    store_url: str,
+    max_products: int = 20,
+    config: CrawlerConfig | None = None,
+    limiter: RateLimiter | None = None,
+) -> list[str]:
     """
     Discover product page URLs from a store root.
 
@@ -144,9 +162,8 @@ async def find_product_urls(store_url: str, max_products: int = 20) -> list[str]
     origin = f"https://{parsed.netloc.lower()}"
     seen: set[str] = set()
 
-    async with httpx.AsyncClient(
-        headers=FETCH_HEADERS, follow_redirects=True, timeout=15
-    ) as client:
+    cfg = config or _default_discovery_config()
+    async with make_client(cfg) as client:
 
         # ── 1. Shopify products.json ──────────────────────────────────────────
         try:

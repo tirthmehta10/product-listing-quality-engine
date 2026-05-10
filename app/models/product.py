@@ -8,6 +8,8 @@ class ProductImage(BaseModel):
 
     url: str
     alt_text: Optional[str] = None
+    width: Optional[int] = None
+    height: Optional[int] = None
 
 
 class ProductVariant(BaseModel):
@@ -57,4 +59,3 @@ class Product(BaseModel):
         if isinstance(value, str):
             return [tag.strip() for tag in value.split(",") if tag.strip()]
         return value
-

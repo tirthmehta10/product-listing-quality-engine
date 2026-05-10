@@ -1,6 +1,7 @@
 import re
 from collections import Counter
 from typing import Any, Callable, Dict, List, Optional, Tuple
+from urllib.parse import parse_qs, urlparse
 
 from app.models.product import Product
 from app.models.score import ProductScore, ScoreDimension, ScoreIssue
@@ -46,6 +47,9 @@ class ScoreEngine:
             "no_images": self._no_images,
             "only_one_image": self._only_one_image,
             "primary_image_alt_text_missing": self._primary_image_alt_text_missing,
+            "generic_image_alt_text": self._generic_image_alt_text,
+            "duplicate_image_urls": self._duplicate_image_urls,
+            "primary_image_likely_thumbnail": self._primary_image_likely_thumbnail,
             "title_all_caps": self._title_all_caps,
             "title_too_long": self._title_too_long,
             "description_no_specs": self._description_no_specs,
@@ -207,6 +211,48 @@ class ScoreEngine:
             "primary_image_alt_text": primary_image.alt_text,
         }
 
+    def _generic_image_alt_text(self, product: Product) -> PredicateResult:
+        generic_values = {
+            "image",
+            "product image",
+            "product photo",
+            "photo",
+            "main image",
+            "thumbnail",
+            "default",
+        }
+        generic = []
+        for image in product.images:
+            alt = clean_text(image.alt_text).lower()
+            if alt and (alt in generic_values or len(alt) < 8):
+                generic.append(alt)
+        return bool(generic), {
+            "generic_alt_text_examples": sorted(set(generic))[:5],
+            "image_count": len(product.images),
+        }
+
+    def _duplicate_image_urls(self, product: Product) -> PredicateResult:
+        urls = [self._canonical_image_url(image.url) for image in product.images if clean_text(image.url)]
+        counts = Counter(urls)
+        duplicates = sorted(url for url, count in counts.items() if count > 1)
+        return bool(duplicates), {"duplicate_image_urls": duplicates[:5]}
+
+    def _primary_image_likely_thumbnail(self, product: Product) -> PredicateResult:
+        if not product.images:
+            return False, {}
+        image = product.images[0]
+        width = image.width or self._dimension_from_url(image.url, {"w", "width"})
+        height = image.height or self._dimension_from_url(image.url, {"h", "height"})
+        if width is None and height is None:
+            return False, {"reason": "dimensions_unknown"}
+        too_small = (width is not None and width < 600) or (height is not None and height < 600)
+        return too_small, {
+            "primary_image_url": image.url,
+            "width": width,
+            "height": height,
+            "minimum_recommended": 600,
+        }
+
     def _title_all_caps(self, product: Product) -> PredicateResult:
         title = clean_text(product.title)
         if not title or len(title) < 5:
@@ -258,3 +304,19 @@ class ScoreEngine:
             "missing_alt_text": missing,
         }
 
+    def _canonical_image_url(self, url: str) -> str:
+        parsed = urlparse(url)
+        return parsed._replace(query="", fragment="").geturl().rstrip("/")
+
+    def _dimension_from_url(self, url: str, keys: set[str]) -> int | None:
+        parsed = urlparse(url)
+        params = parse_qs(parsed.query)
+        for key in keys:
+            for value in params.get(key, []):
+                match = re.search(r"\d+", value)
+                if match:
+                    return int(match.group())
+        path_match = re.search(r"(?:_|-)(\d{2,4})x(\d{2,4})(?:\.|_|-)", parsed.path)
+        if path_match:
+            return int(path_match.group(1 if "w" in keys or "width" in keys else 2))
+        return None

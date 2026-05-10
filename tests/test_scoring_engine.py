@@ -41,6 +41,37 @@ class ScoreEngineTest(unittest.TestCase):
         self.assertIn("missing_title", score.hard_fail_flags)
         self.assertTrue(score.issues)
 
+    def test_image_quality_rules_find_thumbnail_duplicate_and_generic_alt(self) -> None:
+        product = Product(
+            id="p3",
+            title="Canvas Tote Bag",
+            description="Durable canvas tote bag with reinforced handles. Size: 40cm x 35cm.",
+            vendor="Acme",
+            product_type="Accessories",
+            category="Bags",
+            tags=["canvas", "tote", "bag"],
+            seo_title="Canvas Tote Bag | Acme",
+            seo_description="Shop a durable canvas tote bag with reinforced handles for everyday carry.",
+            images=[
+                ProductImage(
+                    url="https://example.com/tote.jpg?w=300&h=300",
+                    alt_text="image",
+                    width=300,
+                    height=300,
+                ),
+                ProductImage(url="https://example.com/tote.jpg?w=300&h=300", alt_text="product photo"),
+            ],
+            variants=[ProductVariant(id="v1", sku="TOTE-NAT", price=24.0, inventory_quantity=10)],
+            structured_data={"@type": "Product"},
+        )
+
+        score = ScoreEngine().score_product(product)
+        rule_ids = {issue.rule_id for issue in score.issues}
+
+        self.assertIn("generic_image_alt_text", rule_ids)
+        self.assertIn("duplicate_image_urls", rule_ids)
+        self.assertIn("primary_image_likely_thumbnail", rule_ids)
+
 
 if __name__ == "__main__":
     unittest.main()

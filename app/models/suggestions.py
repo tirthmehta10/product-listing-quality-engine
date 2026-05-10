@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 class SuggestionReviewExportRequest(BaseModel):
     normalized_json_path: Optional[str] = None
-    export_format: Literal["csv", "json"] = "csv"
+    export_format: Literal["csv", "json", "xlsx"] = "csv"
     use_openai: bool = False
     max_products: Optional[int] = None
     max_openai_products: int = 25

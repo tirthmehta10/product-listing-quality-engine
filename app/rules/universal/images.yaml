@@ -32,3 +32,26 @@ rules:
     deduction: 5
     recommendation: Add descriptive alt text to every image — include product name, color, angle, and key visual detail.
 
+  - id: generic_image_alt_text
+    dimension: visual_quality
+    severity: minor
+    title: Generic image alt text
+    description: Alt text like "image" or "product photo" does not describe the product, angle, color, or key visual details.
+    deduction: 2
+    recommendation: Replace generic alt text with specific descriptions that include the product name, visible color, angle, and important detail.
+
+  - id: duplicate_image_urls
+    dimension: visual_quality
+    severity: minor
+    title: Duplicate product images
+    description: Repeated image URLs reduce merchandising depth and make the gallery look less helpful.
+    deduction: 2
+    recommendation: Replace duplicate images with unique angles, detail shots, scale/context photos, or packaging shots.
+
+  - id: primary_image_likely_thumbnail
+    dimension: visual_quality
+    severity: major
+    title: Primary image may be too small
+    description: Small primary images can look blurry on high-density screens and weaken trust on product pages.
+    deduction: 3
+    recommendation: Use a primary image at least 600px wide and tall, ideally 1200px or larger for zoom and retina displays.

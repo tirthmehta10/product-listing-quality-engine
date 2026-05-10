@@ -20,8 +20,8 @@ from app.models.shopify import (
     ShopifyBulkStatusResponse,
 )
 from app.models.suggestions import SuggestionReviewExportRequest, SuggestionReviewExportResponse
-from app.ml.predict import impact_level, predict_priority
 from app.scoring.engine import ScoreEngine
+from app.scoring.priority import impact_level, predict_priority
 from app.services.audit_log import ScoringAuditLog
 from app.services.exporter import maybe_export_scores
 from app.services.suggestion_review import (
@@ -85,7 +85,12 @@ def download_export(filename: str, settings: Settings = Depends(get_settings)) -
     if export_dir not in path.parents or not path.exists() or not path.is_file():
         raise HTTPException(status_code=404, detail="Export not found.")
 
-    media_type = "text/csv" if path.suffix.lower() == ".csv" else "application/json"
+    suffix = path.suffix.lower()
+    media_type = {
+        ".csv": "text/csv",
+        ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        ".json": "application/json",
+    }.get(suffix, "application/octet-stream")
     return FileResponse(path, media_type=media_type, filename=path.name)
 
 

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ product.title }} — Quality Engine{% endblock %}
+{% block title %}{{ product.title }} — Catalog Quality Agent{% endblock %}
 
 {% block content %}
 <div x-data="productDetail()" x-init="init()" class="animate-fade-in">
@@ -153,7 +153,7 @@
         <p class="text-slate-400 text-sm mt-2">{{ score.issues | length }} issue{{ 's' if score.issues | length > 1 else '' }} · Grade <span class="grade-{{ score.grade | lower }} font-bold">{{ score.grade }}</span></p>
       </div>
 
-      <!-- Opus 4.7 Rewrite Panel -->
+      <!-- AI Rewrite Panel -->
       <div class="glass rounded-xl overflow-hidden" x-data="rewritePanel()">
 
         <!-- Header -->
@@ -163,8 +163,8 @@
               <svg class="w-3.5 h-3.5 text-white" fill="currentColor" viewBox="0 0 20 20"><path d="M13 6a3 3 0 11-6 0 3 3 0 016 0zM18 8a2 2 0 11-4 0 2 2 0 014 0zM14 15a4 4 0 00-8 0v3h8v-3zM6 8a2 2 0 11-4 0 2 2 0 014 0zM16 18v-3a5.972 5.972 0 00-.75-2.906A3.005 3.005 0 0119 15v3h-3zM4.75 12.094A5.973 5.973 0 004 15v3H1v-3a3 3 0 013.75-2.906z"/></svg>
             </div>
             <div>
-              <p class="text-sm font-semibold text-white">Opus 4.7 Rewrite</p>
-              <p class="text-xs text-slate-400">Extended thinking enabled</p>
+              <p class="text-sm font-semibold text-white">AI Rewrite</p>
+              <p class="text-xs text-slate-400">Human-review copy suggestions</p>
             </div>
           </div>
         </div>
@@ -175,14 +175,14 @@
           {% if not has_anthropic_key %}
           <div class="flex items-start gap-2 p-3 rounded-lg border border-amber-800/40" style="background:rgba(245,158,11,.08)">
             <svg class="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
-            <p class="text-xs text-amber-300">Add <code class="bg-slate-800 px-1 py-0.5 rounded">ANTHROPIC_API_KEY</code> to your <code class="bg-slate-800 px-1 py-0.5 rounded">.env</code> file to enable Opus 4.7 rewrites.</p>
+            <p class="text-xs text-amber-300">Add <code class="bg-slate-800 px-1 py-0.5 rounded">ANTHROPIC_API_KEY</code> to your <code class="bg-slate-800 px-1 py-0.5 rounded">.env</code> file to enable the current streaming rewrite panel.</p>
           </div>
           {% endif %}
 
           <!-- Idle state -->
           <div x-show="state === 'idle'" class="space-y-3">
             <p class="text-xs text-slate-400 leading-relaxed">
-              Opus 4.7 will use <strong class="text-slate-300">extended thinking</strong> to deeply analyze your listing, then generate an optimized rewrite across all quality dimensions.
+              The rewrite agent will analyze this listing, then generate optimized copy across the quality dimensions.
             </p>
             {% if issues %}
             <div class="space-y-1.5">
@@ -203,7 +203,7 @@
               style="background:linear-gradient(135deg,#6366f1,#8b5cf6);color:white"
             >
               <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-              Rewrite with Opus 4.7
+              Rewrite with AI
             </button>
           </div>
 
@@ -215,7 +215,7 @@
                 <span class="thinking-dot w-2 h-2 rounded-full" style="background:#818cf8"></span>
                 <span class="thinking-dot w-2 h-2 rounded-full" style="background:#818cf8"></span>
               </div>
-              <span class="text-xs text-indigo-300 font-medium">Opus 4.7 is thinking…</span>
+              <span class="text-xs text-indigo-300 font-medium">AI is thinking…</span>
             </div>
             <div class="thinking-scroll rounded-lg p-3 text-xs font-mono leading-relaxed text-slate-500 border border-slate-700/60" style="background:rgba(15,23,42,.5)">
               <p class="text-indigo-400/60 text-xs mb-2 font-sans">Extended thinking scratchpad:</p>

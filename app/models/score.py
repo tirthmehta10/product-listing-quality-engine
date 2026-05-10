@@ -42,7 +42,7 @@ class ProductScore(BaseModel):
 
 class BulkScoreRequest(BaseModel):
     products: List["Product"]
-    export_format: Optional[Literal["csv", "json"]] = None
+    export_format: Optional[Literal["csv", "json", "xlsx"]] = None
 
 
 class BulkScoreResponse(BaseModel):

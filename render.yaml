@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: catalog-quality-agent
+    runtime: docker
+    plan: starter
+    healthCheckPath: /health
+    disk:
+      name: product-quality-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: ENABLE_API_DOCS
+        value: "false"
+      - key: AI_PROVIDER
+        value: openai
+      - key: OPENAI_MODEL
+        value: gpt-5-mini
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: CRAWLER_USER_AGENT
+        value: ProductQualityBot/0.2 (+https://example.com/contact)
+      - key: CRAWLER_REQUEST_TIMEOUT_SECONDS
+        value: "20"
+      - key: CRAWLER_MAX_RETRIES
+        value: "2"
+      - key: CRAWLER_RETRY_BACKOFF_SECONDS
+        value: "1.5"
+      - key: CRAWLER_REQUESTS_PER_SECOND
+        value: "2"
+      - key: CRAWLER_RESPECT_ROBOTS_TXT
+        value: "true"

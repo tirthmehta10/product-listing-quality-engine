@@ -24,7 +24,7 @@ class ShopifyBulkStatusResponse(BaseModel):
 class ShopifyBulkImportRequest(BaseModel):
     operation_id: Optional[str] = None
     result_url: Optional[str] = None
-    export_format: Optional[Literal["csv", "json"]] = None
+    export_format: Optional[Literal["csv", "json", "xlsx"]] = None
     use_partial_data: bool = False
     include_scores: bool = True
 
@@ -32,7 +32,7 @@ class ShopifyBulkImportRequest(BaseModel):
 class ShopifyBulkRunRequest(BaseModel):
     poll_seconds: int = 10
     max_wait_seconds: int = 600
-    export_format: Optional[Literal["csv", "json"]] = None
+    export_format: Optional[Literal["csv", "json", "xlsx"]] = None
     include_scores: bool = True
 
 

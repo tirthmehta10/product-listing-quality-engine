@@ -1,0 +1,16 @@
+.git
+.venv
+venv
+__pycache__
+*.py[cod]
+.env
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.claude
+data/raw/*
+data/normalized/*
+data/exports/*
+data/*.db
+data/*.db-journal
+models/*.pkl

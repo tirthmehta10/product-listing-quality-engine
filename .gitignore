@@ -9,6 +9,8 @@ __pycache__/
 data/raw/*
 data/normalized/*
 data/exports/*
+data/*.db
+data/*.db-journal
 !data/raw/.gitkeep
 !data/normalized/.gitkeep
 !data/exports/.gitkeep

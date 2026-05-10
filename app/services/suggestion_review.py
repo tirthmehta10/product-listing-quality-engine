@@ -9,6 +9,7 @@ from app.ai.suggestions import OpenAISuggestionService, SafeSuggestionResponse, 
 from app.models.product import Product
 from app.models.score import ProductScore
 from app.scoring.engine import ScoreEngine
+from app.services.exporter import _write_xlsx
 
 
 REVIEW_COLUMNS = [
@@ -87,6 +88,9 @@ class SuggestionReviewExporter:
         path = self.export_dir / f"product_suggestion_review_{timestamp}.{export_format}"
         if export_format == "json":
             path.write_text(json.dumps(rows, indent=2), encoding="utf-8")
+        elif export_format == "xlsx":
+            normalized_rows = [{col: row.get(col, "") for col in REVIEW_COLUMNS} for row in rows]
+            _write_xlsx(normalized_rows, path, sheet_name="Suggestions Review", grade_col="grade")
         else:
             pl.DataFrame(rows, schema=REVIEW_COLUMNS).write_csv(path)
         return path, scored_product_count, len(rows), openai_suggestion_count, deterministic_suggestion_count
