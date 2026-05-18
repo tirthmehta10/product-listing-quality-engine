@@ -1,0 +1,16 @@
+rules:
+  - id: beauty_missing_ingredients
+    dimension: attribute_completeness
+    severity: major
+    title: Beauty ingredients missing
+    description: Beauty and personal-care listings need ingredient details for safety, allergy, and preference decisions.
+    deduction: 5
+    recommendation: Add the full ingredient list, active ingredients, or clearly state when ingredients are not applicable.
+
+  - id: beauty_missing_usage
+    dimension: decision_support_content
+    severity: minor
+    title: Beauty usage instructions missing
+    description: Usage instructions help shoppers understand how often, how much, and where to apply or use the product.
+    deduction: 3
+    recommendation: Add directions for use, application steps, frequency, warnings, or routine placement.

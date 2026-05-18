@@ -36,7 +36,7 @@ def _env_int(name: str, default: int) -> int:
 
 
 class Settings(BaseModel):
-    app_name: str = "Catalog Quality Agent"
+    app_name: str = "Catalize"
     app_env: str = "local"
     enable_api_docs: bool = False
     database_url: str = "postgresql://postgres:postgres@localhost:5432/product_quality"
@@ -48,10 +48,12 @@ class Settings(BaseModel):
     openai_model: str = "gpt-5-mini"
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-haiku-4-5-20251001"
+    anthropic_rewrite_model: str = "claude-sonnet-4-6"
+    ai_daily_budget_usd: float = 1.0
     export_dir: Path = Path("data/exports")
     audit_log_path: Path = Path("data/normalized/scoring_events.jsonl")
 
-    crawler_user_agent: str = "ProductQualityBot/0.2 (+contact@example.com)"
+    crawler_user_agent: str = "CatalizeBot/0.3 (+tirthmehta1099@gmail.com)"
     crawler_request_timeout_seconds: float = 20.0
     crawler_max_retries: int = 2
     crawler_retry_backoff_seconds: float = 1.5
@@ -62,7 +64,7 @@ class Settings(BaseModel):
 @lru_cache
 def get_settings() -> Settings:
     return Settings(
-        app_name=os.getenv("APP_NAME", "Catalog Quality Agent"),
+        app_name=os.getenv("APP_NAME", "Catalize"),
         app_env=os.getenv("APP_ENV", "local"),
         enable_api_docs=_env_bool("ENABLE_API_DOCS", False),
         database_url=os.getenv(
@@ -77,9 +79,11 @@ def get_settings() -> Settings:
         openai_model=os.getenv("OPENAI_MODEL", "gpt-5-mini"),
         anthropic_api_key=os.getenv("ANTHROPIC_API_KEY", ""),
         anthropic_model=os.getenv("ANTHROPIC_MODEL", "claude-haiku-4-5-20251001"),
+        anthropic_rewrite_model=os.getenv("ANTHROPIC_REWRITE_MODEL", "claude-sonnet-4-6"),
+        ai_daily_budget_usd=_env_float("AI_DAILY_BUDGET_USD", 1.0),
         export_dir=Path(os.getenv("EXPORT_DIR", "data/exports")),
         audit_log_path=Path(os.getenv("AUDIT_LOG_PATH", "data/normalized/scoring_events.jsonl")),
-        crawler_user_agent=os.getenv("CRAWLER_USER_AGENT", "ProductQualityBot/0.2 (+contact@example.com)"),
+        crawler_user_agent=os.getenv("CRAWLER_USER_AGENT", "CatalizeBot/0.3 (+tirthmehta1099@gmail.com)"),
         crawler_request_timeout_seconds=_env_float("CRAWLER_REQUEST_TIMEOUT_SECONDS", 20.0),
         crawler_max_retries=_env_int("CRAWLER_MAX_RETRIES", 2),
         crawler_retry_backoff_seconds=_env_float("CRAWLER_RETRY_BACKOFF_SECONDS", 1.5),

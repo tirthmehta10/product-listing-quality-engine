@@ -1,0 +1,32 @@
+rules:
+  - id: missing_shipping_signal
+    dimension: decision_support_content
+    severity: minor
+    title: Shipping information not visible
+    description: Shoppers often need delivery cost, timing, or shipping policy context before they feel ready to buy.
+    deduction: 3
+    recommendation: Add shipping or delivery information near the product details or purchase area.
+
+  - id: missing_returns_signal
+    dimension: decision_support_content
+    severity: minor
+    title: Returns information not visible
+    description: Missing returns or exchange information creates purchase hesitation, especially for apparel, footwear, home goods, and gifts.
+    deduction: 3
+    recommendation: Add a short returns/exchanges policy summary or link on the product page.
+
+  - id: missing_review_signal
+    dimension: decision_support_content
+    severity: minor
+    title: Review signal not detected
+    description: Reviews, ratings, or review counts provide social proof and help shoppers judge product quality.
+    deduction: 2
+    recommendation: Show product reviews, ratings, or a clear "no reviews yet" state when available.
+
+  - id: missing_faq_signal
+    dimension: decision_support_content
+    severity: minor
+    title: FAQ or support signal not detected
+    description: FAQ, Q&A, or support content helps resolve common objections without making shoppers leave the page.
+    deduction: 2
+    recommendation: Add product-specific FAQs, Q&A, or support links for sizing, shipping, compatibility, care, or usage questions.

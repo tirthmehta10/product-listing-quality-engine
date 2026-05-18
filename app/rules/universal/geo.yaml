@@ -1,0 +1,56 @@
+rules:
+  - id: geo_first_sentence_low_clarity
+    dimension: discoverability_readiness
+    severity: major
+    title: First sentence is not answer-ready
+    description: Generative search engines and shopping assistants need the opening sentence to state what the product is and why it matters.
+    deduction: 4
+    recommendation: Rewrite the first sentence to name the product type, audience or use case, and concrete benefit in plain language.
+
+  - id: geo_missing_problem_answer
+    dimension: decision_support_content
+    severity: major
+    title: Description does not state the problem solved
+    description: Product pages rank and convert better for AI-assisted shopping when they directly answer the customer problem or constraint.
+    deduction: 3
+    recommendation: Add one sentence explaining the specific pain point, job, or constraint this product solves.
+
+  - id: geo_missing_usage_case
+    dimension: decision_support_content
+    severity: major
+    title: Ideal user or use case is unclear
+    description: AI shopping assistants need clear audience and usage context to recommend the right product.
+    deduction: 3
+    recommendation: Add who the product is best for, when to use it, or whether it suits beginners, professionals, gifting, travel, work, or daily use.
+
+  - id: geo_missing_specs_or_fitment
+    dimension: decision_support_content
+    severity: minor
+    title: Specs or fitment evidence is weak
+    description: Compatibility, fitment, specs, or measurable attributes make a listing easier for AI engines to compare against alternatives.
+    deduction: 3
+    recommendation: Add a specs table, fitment notes, compatibility list, dimensions, materials, capacity, model number, or measurable attributes.
+
+  - id: geo_marketing_fluff_heavy
+    dimension: decision_support_content
+    severity: major
+    title: Description is heavy on marketing fluff
+    description: Flowery claims without factual evidence are less useful to shoppers and generative engines than concrete attributes and constraints.
+    deduction: 4
+    recommendation: Replace vague superlatives with facts such as materials, dimensions, compatibility, rating evidence, warranty, or usage guidance.
+
+  - id: geo_no_video_detected
+    dimension: visual_quality
+    severity: minor
+    title: No product video detected
+    description: Product videos can help shoppers and AI systems understand fit, scale, usage, movement, installation, or before-and-after outcomes.
+    deduction: 2
+    recommendation: Add a product video, embedded video, or video URL showing usage, scale, installation, fit, or product details.
+
+  - id: geo_low_res_images
+    dimension: visual_quality
+    severity: major
+    title: Product images may be below GEO quality target
+    description: Low-resolution images reduce visual trust and limit how well product media can be used across search, shopping, and AI answers.
+    deduction: 4
+    recommendation: Use product images at least 800x800, ideally 1200x1200 or higher for zoom, detail, and rich shopping surfaces.

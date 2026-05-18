@@ -25,5 +25,13 @@ def default_rule_paths() -> List[Path]:
         Path("app/rules/universal/completeness.yaml"),
         Path("app/rules/universal/seo.yaml"),
         Path("app/rules/universal/images.yaml"),
+        Path("app/rules/universal/structured_data.yaml"),
+        Path("app/rules/universal/merchant_feed.yaml"),
+        Path("app/rules/universal/conversion_trust.yaml"),
+        Path("app/rules/universal/geo.yaml"),
+        Path("app/rules/universal/agent_readiness.yaml"),
+        Path("app/rules/category/apparel.yaml"),
+        Path("app/rules/category/electronics.yaml"),
+        Path("app/rules/category/beauty.yaml"),
+        Path("app/rules/category/home.yaml"),
     ]
-

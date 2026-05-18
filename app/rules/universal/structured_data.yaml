@@ -1,0 +1,48 @@
+rules:
+  - id: structured_data_missing_offer
+    dimension: discoverability_readiness
+    severity: major
+    title: Product schema missing offer data
+    description: Product structured data without Offer details cannot clearly communicate price, currency, and sellability to search engines.
+    deduction: 4
+    recommendation: Add Product structured data with offers.price, offers.priceCurrency, and offers.availability.
+
+  - id: structured_data_missing_brand
+    dimension: discoverability_readiness
+    severity: minor
+    title: Product schema missing brand
+    description: Brand in Product structured data helps search engines and shopping surfaces connect the product to the merchant catalog.
+    deduction: 2
+    recommendation: Add brand.name to the Product structured data.
+
+  - id: structured_data_missing_image
+    dimension: discoverability_readiness
+    severity: minor
+    title: Product schema missing image
+    description: Product structured data should reference the primary product image so search engines can associate the listing with the right media.
+    deduction: 2
+    recommendation: Add the primary product image URL to Product structured data.
+
+  - id: structured_data_missing_availability
+    dimension: discoverability_readiness
+    severity: minor
+    title: Product schema missing availability
+    description: Availability in Offer structured data helps merchant listing systems understand whether the product can be purchased.
+    deduction: 2
+    recommendation: Add offers.availability using a valid schema.org availability URL or value.
+
+  - id: structured_data_missing_price
+    dimension: discoverability_readiness
+    severity: major
+    title: Product schema missing price
+    description: Product structured data should expose offer price so search and shopping assistants can validate the sellable item.
+    deduction: 4
+    recommendation: Add offers.price and offers.priceCurrency to Product structured data.
+
+  - id: structured_data_missing_gtin
+    dimension: attribute_completeness
+    severity: major
+    title: Product schema missing GTIN or SKU
+    description: Product identifiers in structured data help AI and shopping engines compare, disambiguate, and cite the exact product.
+    deduction: 4
+    recommendation: Add gtin, gtin13, gtin14, barcode, sku, or productID to Product structured data.

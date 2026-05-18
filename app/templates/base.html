@@ -3,7 +3,22 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{% block title %}Catalog Quality Agent{% endblock %}</title>
+  <title>{% block title %}Catalize — Audit any product listing in 30 seconds{% endblock %}</title>
+
+  <!-- SEO + social previews -->
+  <meta name="description" content="Audit any ecommerce product listing in 30 seconds. Free, no login. Get a 0–100 score, exact issues hurting conversions, and AI-powered GEO/AIO rewrites." />
+  <meta name="theme-color" content="#6366f1" />
+
+  <!-- Open Graph (LinkedIn / Facebook / iMessage) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="Catalize — Audit any product listing in 30 seconds" />
+  <meta property="og:description" content="Free ecommerce listing audit. Paste any product URL → get a 0–100 score, exact issues, and AI-powered GEO/AIO rewrites. No login. Works on Shopify, WooCommerce, Magento, BigCommerce." />
+  <meta property="og:site_name" content="Catalize" />
+
+  <!-- Twitter / X card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Catalize" />
+  <meta name="twitter:description" content="Audit any ecommerce product listing in 30 seconds. Free. No login. AI-powered rewrites." />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -30,7 +45,6 @@
     }
   </script>
   <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
   <style>
     body { background-color: #0f172a; color: #f1f5f9; font-family: 'Inter', system-ui, sans-serif; }
 
@@ -84,7 +98,11 @@
 </head>
 <body class="min-h-screen">
 
-  <!-- Navigation -->
+  <!-- Hide nav when embedded in the dashboard drawer (?embed=1) -->
+  <script>if (new URLSearchParams(location.search).has('embed')) document.documentElement.classList.add('embed-mode');</script>
+  <style>.embed-mode nav, .embed-mode .breadcrumb-bar { display: none !important; } .embed-mode main { padding-top: 0 !important; padding-bottom: 1.5rem !important; }</style>
+
+  <!-- Navigation (hidden when embedded in dashboard drawer via ?embed=1) -->
   <nav class="sticky top-0 z-50 border-b border-slate-800" style="background:rgba(15,23,42,.92);backdrop-filter:blur(16px)">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
       <a href="/" class="flex items-center gap-2.5 group">
@@ -93,7 +111,7 @@
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
           </svg>
         </div>
-        <span class="font-semibold text-slate-100 group-hover:text-white transition-colors">Catalog Quality Agent</span>
+        <span class="font-semibold text-slate-100 group-hover:text-white transition-colors">Catalize</span>
         <span class="hidden sm:block px-2 py-0.5 text-xs rounded-full font-medium" style="background:rgba(99,102,241,.2);color:#818cf8;border:1px solid rgba(99,102,241,.3)">Beta</span>
       </a>
       <div class="flex items-center gap-4">
@@ -101,10 +119,6 @@
         {% if enable_api_docs %}
         <a href="/docs" target="_blank" class="text-sm text-slate-400 hover:text-slate-200 transition-colors">API Docs</a>
         {% endif %}
-        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium" style="background:rgba(16,185,129,.1);color:#34d399;border:1px solid rgba(16,185,129,.2)">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          V2 Audit
-        </div>
       </div>
     </div>
   </nav>

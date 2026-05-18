@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% block title %}{{ product.title }} — Catalog Quality Agent{% endblock %}
+{% block title %}{{ product.title }} — Catalize{% endblock %}
 
 {% block content %}
 <div x-data="productDetail()" x-init="init()" class="animate-fade-in">
 
-  <!-- Breadcrumb -->
-  <div class="flex items-center gap-2 text-sm text-slate-500 mb-6">
+  <!-- Breadcrumb (hidden in embed mode via CSS in base.html) -->
+  <div class="breadcrumb-bar flex items-center gap-2 text-sm text-slate-500 mb-6">
     <a href="/" class="hover:text-slate-300 transition-colors">Dashboard</a>
     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
     <span class="text-slate-300 truncate max-w-xs">{{ product.title }}</span>
@@ -172,17 +172,17 @@
         <div class="p-5 space-y-4">
 
           <!-- No key notice -->
-          {% if not has_anthropic_key %}
+          {% if not has_rewrite_key %}
           <div class="flex items-start gap-2 p-3 rounded-lg border border-amber-800/40" style="background:rgba(245,158,11,.08)">
             <svg class="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
-            <p class="text-xs text-amber-300">Add <code class="bg-slate-800 px-1 py-0.5 rounded">ANTHROPIC_API_KEY</code> to your <code class="bg-slate-800 px-1 py-0.5 rounded">.env</code> file to enable the current streaming rewrite panel.</p>
+            <p class="text-xs text-amber-300">AI rewrite is not configured on this server yet.</p>
           </div>
           {% endif %}
 
           <!-- Idle state -->
           <div x-show="state === 'idle'" class="space-y-3">
             <p class="text-xs text-slate-400 leading-relaxed">
-              The rewrite agent will analyze this listing, then generate optimized copy across the quality dimensions.
+              The rewrite agent generates SEO, GEO, and AI-shopper-ready copy while keeping unverifiable operational facts separate for human review.
             </p>
             {% if issues %}
             <div class="space-y-1.5">
@@ -198,7 +198,7 @@
             {% endif %}
             <button
               @click="startRewrite()"
-              :disabled="{{ 'false' if has_anthropic_key else 'true' }} && !apiKey"
+              :disabled="{{ 'false' if has_rewrite_key else 'true' }} && !apiKey"
               class="w-full py-2.5 rounded-lg text-sm font-semibold transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center gap-2"
               style="background:linear-gradient(135deg,#6366f1,#8b5cf6);color:white"
             >
@@ -343,7 +343,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
 const GRADE_COLORS = { A: '#10b981', B: '#3b82f6', C: '#f59e0b', D: '#f97316', F: '#ef4444' };
 const PRODUCT_ID = '{{ product.id }}';
-const HAS_SERVER_KEY = {{ 'true' if has_anthropic_key else 'false' }};
+const HAS_SERVER_KEY = {{ 'true' if has_rewrite_key else 'false' }};
 
 function rewritePanel() {
   return {
@@ -357,7 +357,21 @@ function rewritePanel() {
     gradeColor(g) { return GRADE_COLORS[g] || '#94a3b8'; },
 
     fieldLabel(key) {
-      return { title: 'Title', description: 'Description', seo_title: 'SEO Title', seo_description: 'SEO Description', alt_text: 'Image Alt Text', tags: 'Tags' }[key] || key;
+      return {
+        title: 'Title',
+        description: 'Description',
+        seo_title: 'SEO Title',
+        seo_description: 'SEO Description',
+        alt_text: 'Image Alt Text',
+        tags: 'Tags',
+        geo_summary: 'GEO Summary',
+        ai_shopper_readiness: 'AI Shopper Readiness',
+        product_facts_to_add: 'Facts To Add',
+        language_engine_queries: 'Language Engine Queries',
+        ranking_signals: 'Ranking Signals',
+        ranking_risks: 'Ranking Risks',
+        recommended_rewrite_style: 'Recommended Rewrite Style'
+      }[key] || key;
     },
 
     async copyField(key, val) {

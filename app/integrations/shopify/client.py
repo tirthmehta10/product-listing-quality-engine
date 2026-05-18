@@ -48,6 +48,7 @@ PRODUCT_BULK_QUERY = """
               __typename
               id
               sku
+              barcode
               price
               inventoryQuantity
               selectedOptions {

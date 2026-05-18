@@ -1,22 +1,60 @@
-# Catalog Quality Agent
+---
+title: Catalize
+emoji: 🛒
+colorFrom: indigo
+colorTo: purple
+sdk: docker
+app_port: 7860
+pinned: false
+license: mit
+short_description: Audit any ecommerce product listing in 30 seconds — 0–100 score, exact issues, AI-powered rewrites.
+---
 
-Audit ecommerce product listings, score them on a 100-point scale, and get explainable, actionable fixes. V2 is built around a public store crawler: merchants can paste a store URL, get a product-by-product fix plan, and avoid sharing Shopify or model-provider API keys.
+<h1 align="center">Catalize</h1>
 
-## What It Does
+<p align="center">
+  <b>Paste any product URL → get a 0–100 quality score, the exact issues hurting conversion, and AI-powered GEO/AIO rewrites — in under 30 seconds.</b>
+</p>
 
-- **Scores** any product 0–100 across 5 quality dimensions with a letter grade (A–F)
-- **Explains** every deduction with evidence — what failed and why
-- **Crawls** public ecommerce stores and discovers product pages without store access
-- **Analyzes** any live product URL and scores it in seconds
-- **Builds** a prioritized Catalog Fix Plan with worst products, top issues, and quick wins
-- **Integrates** with Shopify via the Admin GraphQL bulk API when direct catalog sync is needed
-- **Suggests** safe AI-generated fixes for SEO title, meta description, tags, alt text, and category
-- **Rewrites** product titles, descriptions, and SEO fields with streaming AI
-- **Exports** scores and suggestions to CSV, XLSX, or JSON for team review
+<p align="center">
+  <a href="https://huggingface.co/spaces/tirthmehta10/catalize"><img alt="Hugging Face Space" src="https://img.shields.io/badge/🤗%20Live%20Demo-Hugging%20Face%20Space-FFD21F?style=for-the-badge"></a>
+  <a href="#quick-start"><img alt="Python" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white"></a>
+  <a href="#deploy-your-own-copy-free"><img alt="Deploy" src="https://img.shields.io/badge/Deploy-Free-22c55e?style=for-the-badge"></a>
+  <a href="https://github.com/tirthmehta10/product-listing-quality-engine/blob/main/LICENSE"><img alt="License" src="https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge"></a>
+</p>
 
-## Score Dimensions
+<p align="center">
+  <i>Built for ecommerce founders, growth teams, and SEO consultants who need to know — within seconds — whether a product page is actually ready to sell.</i>
+</p>
 
-| Dimension | Weight | What It Covers |
+---
+
+## Why this exists
+
+Most online stores lose money to listings that look fine but are quietly broken:
+
+- A missing alt-text that tanks image SEO
+- A 12-word description that won't get cited by ChatGPT or Perplexity
+- A missing structured-data field that makes the product invisible to Google Shopping
+- A blank SEO title that costs 30% of organic clicks
+
+A team-of-one founder shouldn't need a $20k SEO audit to find these. **Catalize** runs the same checks an enterprise team would, against any live product URL, in seconds — and explains every deduction.
+
+---
+
+## What it does
+
+- 🔍 **Crawls** any public ecommerce store — Shopify, WooCommerce, Magento, BigCommerce — no API key required
+- 📊 **Scores** every product 0–100 across **5 quality dimensions** with a letter grade (A–F)
+- 🧠 **Explains** every deduction with evidence — what failed, what the rule was, why it matters
+- 🛠 **Builds** a prioritized Catalog Fix Plan — worst products, top issues, quick wins
+- ✨ **Rewrites** product titles, descriptions, SEO fields, and alt text with streaming AI (GEO/AIO-aware)
+- 📤 **Exports** scores and suggestions to CSV / XLSX / JSON for handoff to copywriters or VAs
+- 🔌 **Integrates** with Shopify's Admin GraphQL bulk API for stores that want direct catalog sync
+
+### Score dimensions
+
+| Dimension | Weight | What it covers |
 |---|---|---|
 | Integrity & Compliance | 30 | Title, price, variants, inventory, duplicate SKUs |
 | Attribute Completeness | 25 | Vendor, category, SKU coverage |
@@ -26,203 +64,129 @@ Audit ecommerce product listings, score them on a 100-point scale, and get expla
 
 Grades: **A** (90–100) · **B** (75–89) · **C** (60–74) · **D** (45–59) · **F** (below 45)
 
-## Requirements
+---
 
-- Python 3.10 or higher
-- A Shopify custom app with `read_products` and `read_inventory` scopes (for Shopify integration)
-- An OpenAI API key for backend-owned v2 public audits and AI suggestions
-- An Anthropic API key is optional as a fallback and for the current streaming rewrite panel
+## Try the live demo
 
-## Quick Start
+👉 **[catalize on Hugging Face Spaces](https://huggingface.co/spaces/tirthmehta10/catalize)**
 
-**1. Clone and create a virtual environment**
+Paste a single product URL for an instant audit, or paste a store homepage to auto-discover and batch-score a sample of products.
 
-```powershell
-git clone https://github.com/your-username/product-listing-quality-engine.git
+---
+
+## Quick start (local)
+
+```bash
+git clone https://github.com/tirthmehta10/product-listing-quality-engine.git
 cd product-listing-quality-engine
-python -m venv venv
-.\venv\Scripts\activate
-```
-
-**2. Install dependencies**
-
-```powershell
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+cp .env.example .env                                  # then edit .env
+uvicorn app.main:app --host 127.0.0.1 --port 8010
 ```
 
-**3. Configure environment**
+Open <http://127.0.0.1:8010> and try the dashboard. Set `OPENAI_API_KEY` or `ANTHROPIC_API_KEY` in `.env` to unlock AI rewrites and suggestions — the deterministic scorer works without any key.
 
-```powershell
-Copy-Item .env.example .env
-```
+---
 
-Open `.env` and set `OPENAI_API_KEY`. Users of the app should not provide their own model-provider keys. Shopify fields are only needed for the optional Shopify bulk integration.
+## Deploy your own copy (free)
 
-**4. Start the server**
+This repo is set up to deploy **as a free Docker Space on Hugging Face** — no credit card, no idle-spindown surprises, embeddable in a LinkedIn post.
 
-```powershell
-.\venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8010
-```
+1. Create a new Space at <https://huggingface.co/new-space> — choose **Docker** as the SDK.
+2. Push this repo's contents to the Space's git remote:
+   ```bash
+   git remote add space https://huggingface.co/spaces/<your-username>/catalize
+   git push space main
+   ```
+3. In the Space's **Settings → Variables and secrets**, add:
+   - `OPENAI_API_KEY` (or `ANTHROPIC_API_KEY`) — for AI rewrites and suggestions
+   - `AI_DAILY_BUDGET_USD=1` — keep your wallet safe
+4. Wait for the build to finish. Your live URL is `https://huggingface.co/spaces/<your-username>/catalize`.
 
-**5. Open the dashboard**
+The Dockerfile listens on port `7860` (HF default). The same image runs on Render, Fly.io, or Cloud Run if you outgrow Spaces.
 
-```
-http://127.0.0.1:8010
-```
+---
 
-## API Documentation
+## API endpoints
 
-Interactive docs are disabled by default for the market-facing app. Enable them only for local development:
-
-```powershell
-$env:ENABLE_API_DOCS="true"
-```
-
-- **Swagger UI:** `http://127.0.0.1:8010/docs`
-- **ReDoc:** `http://127.0.0.1:8010/redoc`
-
-## API Endpoints
+**Public audit & dashboard**
+- `GET /` — web dashboard with demo products
+- `GET /health` — health check
+- `POST /api/analyze-url` — extract and score a product from any live URL
+- `POST /api/crawl-store` — crawl a store and score discovered products
+- `POST /api/audit/finalize` — build a prioritized Catalog Fix Plan + CSV/XLSX exports
+- `POST /api/rewrite/{product_id}` — streaming AI rewrite
 
 **Scoring**
-- `GET /health` — health check
-- `POST /score-product` — score a single product
+- `POST /score-product` — score a single product (JSON in, score out)
 - `POST /score-products` — bulk score with optional CSV/JSON export
 
-**Shopify Integration**
+**Shopify integration (optional)**
 - `POST /shopify/products/bulk/start` — kick off a Shopify bulk operation
-- `GET /shopify/products/bulk/status?operation_id=...` — poll operation status
-- `POST /shopify/products/bulk/import` — download, normalize, and score a completed operation
-- `POST /shopify/products/bulk/run` — start + wait + score in one request (recommended for smaller stores)
-
-**Dashboard, Public Audit & AI**
-- `GET /` — web dashboard with demo products
-- `POST /api/analyze-url` — extract and score a product from any live URL
-- `POST /api/crawl-store` — crawl a store and score all products
-- `POST /api/audit/finalize` — create a prioritized Catalog Fix Plan and CSV/XLSX exports
-- `POST /api/rewrite/{product_id}` — streaming AI product rewrite
-- `POST /suggestions/review-export` — export AI suggestions for human review
+- `GET /shopify/products/bulk/status` — poll operation status
+- `POST /shopify/products/bulk/import` — download, normalize, score
+- `POST /shopify/products/bulk/run` — start + wait + score in one request
 
 **Exports**
-- `GET /exports` — list all export files
+- `GET /exports` — list export files for your session
 - `GET /exports/{filename}` — download an export
 
-## Deploy
+To browse the full OpenAPI docs locally, set `ENABLE_API_DOCS=true` in `.env`.
 
-The recommended beta deployment is Render using the included `Dockerfile` and `render.yaml`.
+---
 
-1. Push this repo to GitHub.
-2. In Render, create a new Blueprint from the repo.
-3. When Render asks for secrets, add `OPENAI_API_KEY`.
-4. Keep `ENABLE_API_DOCS=false` for the public app.
-5. After deploy, open the generated `onrender.com` URL and test `/health`.
-
-The Blueprint attaches a small persistent disk at `/app/data` so exports, audit logs, and the local cache survive deploys. For heavier production use, move product cache/audit runs from SQLite to Postgres and run crawls in a background worker.
-
-Vercel is not the recommended host for this version. It can run Python functions, but this app is a stateful FastAPI service with public crawling, streaming responses, generated exports, and data files. A container web service is a cleaner fit.
-
-## Score a Product via API
-
-`POST /score-product`
-
-```json
-{
-  "id": "gid://shopify/Product/1",
-  "title": "Cotton T-Shirt",
-  "description": "Soft 100% organic cotton crew neck t-shirt. Weight: 180g. Sizes S–XXL.",
-  "vendor": "Acme",
-  "product_type": "Apparel",
-  "category": "Shirts",
-  "tags": ["cotton", "shirt", "organic"],
-  "seo_title": "Organic Cotton Crew Neck T-Shirt | Acme",
-  "seo_description": "Shop Acme soft organic cotton t-shirt. Sizes S-XXL. Free shipping over $50.",
-  "images": [
-    {
-      "url": "https://example.com/tshirt.jpg",
-      "alt_text": "Acme organic cotton crew neck t-shirt in white"
-    }
-  ],
-  "variants": [
-    {
-      "id": "gid://shopify/ProductVariant/1",
-      "sku": "TSHIRT-WHT-M",
-      "price": 24.99,
-      "inventory_quantity": 12,
-      "option_values": ["White", "M"]
-    }
-  ],
-  "structured_data": {
-    "@type": "Product"
-  }
-}
-```
-
-## Shopify Bulk Scoring
-
-Score your entire Shopify catalog in one command. Fill in `SHOPIFY_SHOP_DOMAIN` and `SHOPIFY_ADMIN_ACCESS_TOKEN` in `.env` first.
-
-Start, wait, normalize, score, and export in one request:
-
-```powershell
-Invoke-RestMethod `
-  -Method Post `
-  -Uri http://127.0.0.1:8010/shopify/products/bulk/run `
-  -ContentType "application/json" `
-  -Body '{"poll_seconds":10,"max_wait_seconds":600,"export_format":"csv","include_scores":true}'
-```
-
-Or run each step manually:
-
-```powershell
-# Step 1: start bulk operation
-Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8010/shopify/products/bulk/start
-
-# Step 2: poll until COMPLETED
-Invoke-RestMethod -Uri "http://127.0.0.1:8010/shopify/products/bulk/status?operation_id=gid://shopify/BulkOperation/YOUR_ID"
-
-# Step 3: import, normalize, score, and export
-Invoke-RestMethod `
-  -Method Post `
-  -Uri http://127.0.0.1:8010/shopify/products/bulk/import `
-  -ContentType "application/json" `
-  -Body '{"operation_id":"gid://shopify/BulkOperation/YOUR_ID","export_format":"csv","include_scores":true}'
-```
-
-Raw JSONL is saved to `data/raw/`, normalized products to `data/normalized/`, score exports to `data/exports/`.
-
-## Project Structure
+## Project structure
 
 ```
 app/
-  api/          # FastAPI routes and dashboard
-  core/         # Config and logging
-  models/       # Pydantic schemas
-  scoring/      # 27-rule deterministic scoring engine + priority formula
-  rules/        # YAML rule definitions
-  integrations/ # Shopify GraphQL client and store crawler
-  ai/           # Suggestion generator and product rewriter
-  services/     # Exporters, audit log, SQLite product cache
-  utils/        # Text utilities
-data/
-  raw/          # Downloaded Shopify JSONL files
-  normalized/   # Normalized product JSON
-  exports/      # CSV/XLSX/JSON score exports
-  cache.db      # SQLite cache (auto-created, git-ignored)
+  api/           # FastAPI routes and the public dashboard
+  core/          # Config, logging, rate limiting
+  models/        # Pydantic schemas
+  scoring/       # 27-rule deterministic scoring engine + priority formula
+  rules/         # YAML rule definitions (universal + per-category)
+  integrations/  # Shopify GraphQL client and public store crawler
+  ai/            # AI suggestion generator + streaming rewriter
+  services/      # Exporters, audit log, SQLite product cache, fix plan
+data/            # Raw, normalized, and exported product data (gitignored)
+tests/           # Unit tests
 ```
 
-## Environment Variables
+## Environment variables
 
-Copy `.env.example` to `.env`. Never commit `.env` — it is excluded by `.gitignore`.
+Copy `.env.example` to `.env` and fill what you need. **Never commit `.env`** — it's excluded by `.gitignore`.
 
 | Variable | Required | Description |
 |---|---|---|
-| `ENABLE_API_DOCS` | No | Defaults to `false`; set `true` locally to expose `/docs`, `/redoc`, and `/openapi.json` |
-| `AI_PROVIDER` | No | Defaults to `openai`; falls back to Anthropic if configured |
-| `OPENAI_API_KEY` | Yes (for v2 audits and suggestions) | Backend-owned OpenAI API key |
-| `OPENAI_MODEL` | No | Defaults to `gpt-5-mini` |
-| `ANTHROPIC_API_KEY` | No | Optional fallback and current streaming rewrite key |
-| `ANTHROPIC_MODEL` | No | Defaults to `claude-haiku-4-5-20251001` |
-| `SHOPIFY_SHOP_DOMAIN` | Yes (for Shopify integration) | e.g. `your-store.myshopify.com` |
-| `SHOPIFY_ADMIN_ACCESS_TOKEN` | Yes (for Shopify integration) | Admin API token from a custom app |
+| `ENABLE_API_DOCS` | No | Defaults to `false`; set `true` locally to expose `/docs` and `/redoc` |
+| `AI_PROVIDER` | No | `anthropic` (default) or `openai`; the other is used as fallback |
+| `OPENAI_API_KEY` | One AI key recommended | Backend-owned OpenAI key for suggestions and AI rewrites |
+| `ANTHROPIC_API_KEY` | One AI key recommended | Backend-owned Anthropic key (primary in the demo) |
+| `AI_DAILY_BUDGET_USD` | No | Hard daily ceiling on AI spend. Defaults to `1.0`. Past the cap, AI endpoints return 429 until UTC midnight |
+| `SHOPIFY_SHOP_DOMAIN` | For Shopify | e.g. `your-store.myshopify.com` |
+| `SHOPIFY_ADMIN_ACCESS_TOKEN` | For Shopify | Admin API token from a custom app (`read_products`, `read_inventory`) |
 | `SHOPIFY_API_VERSION` | No | Defaults to `2026-01` |
 | `EXPORT_DIR` | No | Defaults to `data/exports` |
-| `AUDIT_LOG_PATH` | No | Defaults to `data/normalized/scoring_events.jsonl` |
+
+## Tests
+
+```bash
+python -m pytest -q
+```
+
+## Roadmap
+
+- [ ] Stripe/Lemon Squeezy paywall for "team" multi-store audits
+- [ ] Slack bot — `/audit <store-url>` posts a fix plan back to the channel
+- [ ] Webhook on Shopify product update → auto re-score
+- [ ] Per-niche rule packs (apparel, beauty, electronics, home) — already started in `app/rules/category/`
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+---
+
+<p align="center">
+  <sub>Built by <a href="https://github.com/tirthmehta10">@tirthmehta10</a> · Issues and PRs welcome.</sub>
+</p>

@@ -13,3 +13,5 @@ python-multipart
 anthropic
 
 openpyxl
+slowapi
+json-repair

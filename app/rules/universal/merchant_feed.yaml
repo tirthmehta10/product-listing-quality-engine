@@ -1,0 +1,32 @@
+rules:
+  - id: feed_missing_global_identifier
+    dimension: attribute_completeness
+    severity: major
+    title: Missing global product identifier
+    description: GTIN, barcode, MPN, or SKU improves product matching in merchant feeds and shopping channels.
+    deduction: 5
+    recommendation: Add a GTIN/barcode when available, or an MPN/SKU for private-label products.
+
+  - id: feed_missing_price_currency
+    dimension: integrity_compliance
+    severity: minor
+    title: Price currency not detected
+    description: A visible price without currency can make feed and structured-data validation ambiguous.
+    deduction: 2
+    recommendation: Include a clear currency symbol/code on the page or in structured data, such as USD, CAD, GBP, or EUR.
+
+  - id: feed_missing_availability_status
+    dimension: integrity_compliance
+    severity: minor
+    title: Availability status not detected
+    description: Merchant feeds and shopping surfaces need a clear sellability signal such as in stock, out of stock, preorder, or backorder.
+    deduction: 3
+    recommendation: Add visible availability text or structured-data availability for the product.
+
+  - id: feed_title_missing_product_type
+    dimension: decision_support_content
+    severity: minor
+    title: Title may be missing product type
+    description: Product titles work better in feeds when they include the actual product type, not only a style or collection name.
+    deduction: 2
+    recommendation: Add the product type to the title while keeping it natural and customer-facing.

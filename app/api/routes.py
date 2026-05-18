@@ -4,10 +4,11 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
 
 from app.core.config import Settings, get_settings
+from app.services.export_owners import get_export_owner_log
 from app.integrations.shopify.client import ShopifyBulkClient
 from app.integrations.shopify.normalizer import ShopifyProductNormalizer
 from app.models.product import Product
@@ -57,12 +58,19 @@ def health(settings: Settings = Depends(get_settings)) -> dict[str, str]:
 
 
 @router.get("/exports")
-def list_exports(settings: Settings = Depends(get_settings)) -> dict[str, list[dict]]:
+def list_exports(
+    request: Request,
+    settings: Settings = Depends(get_settings),
+) -> dict[str, list[dict]]:
     export_dir = settings.export_dir
     export_dir.mkdir(parents=True, exist_ok=True)
+    requester_ip = request.client.host if request.client else "unknown"
+    owner_log = get_export_owner_log()
     files = []
     for path in sorted(export_dir.iterdir(), key=lambda item: item.stat().st_mtime, reverse=True):
         if not path.is_file() or path.name.startswith("."):
+            continue
+        if not owner_log.is_owner(path.name, requester_ip):
             continue
         files.append(
             {
@@ -76,9 +84,17 @@ def list_exports(settings: Settings = Depends(get_settings)) -> dict[str, list[d
 
 
 @router.get("/exports/{filename}")
-def download_export(filename: str, settings: Settings = Depends(get_settings)) -> FileResponse:
+def download_export(
+    filename: str,
+    request: Request,
+    settings: Settings = Depends(get_settings),
+) -> FileResponse:
     if "/" in filename or "\\" in filename or filename.startswith("."):
         raise HTTPException(status_code=400, detail="Invalid export filename.")
+
+    requester_ip = request.client.host if request.client else "unknown"
+    if not get_export_owner_log().is_owner(filename, requester_ip):
+        raise HTTPException(status_code=404, detail="Export not found.")
 
     path = (settings.export_dir / filename).resolve()
     export_dir = settings.export_dir.resolve()

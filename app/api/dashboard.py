@@ -1,6 +1,8 @@
+import asyncio
 import json
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import urlparse
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -9,14 +11,18 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 
 from app.core.config import Settings, get_settings
+from app.core.rate_limit import limiter
 from app.integrations.crawler.http import CrawlerConfig, CrawlerError, RateLimiter
 from app.scoring.priority import impact_level as ml_impact, predict_priority
 from app.models.product import Product, ProductImage, ProductVariant
 from app.models.score import ProductScore
 from app.scoring.engine import ScoreEngine
+from app.services.crawl_jobs import get_crawl_job_log
+from app.services.export_owners import get_export_owner_log
 from app.services.exporter import ScoreExportService
 from app.services.fix_plan import build_fix_plan
 from app.services.product_cache import get_product_cache
+from app.services.spend_cap import get_spend_cap
 from app.services.suggestion_review import load_products_from_normalized_json, latest_normalized_products_path
 
 router = APIRouter()
@@ -269,6 +275,24 @@ BUCKET_MAX = {
     "discoverability_readiness": 10,
 }
 
+NON_STORE_DOMAINS = {
+    "github.com",
+    "gitlab.com",
+    "bitbucket.org",
+    "raw.githubusercontent.com",
+    "gist.github.com",
+    "docs.github.com",
+    "linkedin.com",
+    "x.com",
+    "twitter.com",
+    "facebook.com",
+    "instagram.com",
+    "youtube.com",
+    "medium.com",
+    "ssrn.com",
+    "arxiv.org",
+}
+
 
 @lru_cache
 def get_score_engine() -> ScoreEngine:
@@ -334,6 +358,34 @@ def _url_safe_id(product: Product) -> str:
     parts = product.id.rstrip("/").split("/")
     last = parts[-1]
     return f"p-{last}" if last.isdigit() else product.id.replace("/", "-").replace(":", "")
+
+
+def _normalize_public_url(value: str) -> str:
+    url = value.strip()
+    if not url.startswith("http"):
+        url = "https://" + url
+    return url
+
+
+def _non_store_url_reason(url: str) -> str | None:
+    parsed = urlparse(url)
+    host = parsed.netloc.lower().split(":")[0]
+    if not host:
+        return "Please enter a public product page URL or ecommerce store homepage."
+    if host.startswith("www."):
+        host = host[4:]
+
+    is_non_store_domain = any(host == domain or host.endswith(f".{domain}") for domain in NON_STORE_DOMAINS)
+    if is_non_store_domain:
+        return (
+            "That looks like a code, document, research, or social URL rather than an ecommerce store. "
+            "Paste a Shopify/WooCommerce/Magento product page or store homepage instead."
+        )
+
+    if parsed.path.lower().endswith((".pdf", ".zip", ".json", ".jsonl", ".csv", ".txt")):
+        return "That URL points to a file, not a product page or store homepage."
+
+    return None
 
 
 def _load_shopify_scores(engine: ScoreEngine) -> dict[str, tuple[Product, ProductScore]] | None:
@@ -405,6 +457,15 @@ def _ai_extraction_credentials(settings: Settings, anthropic_override: str = "")
         status_code=400,
         detail="Set OPENAI_API_KEY in .env for v2 audits, or set ANTHROPIC_API_KEY as a fallback.",
     )
+
+
+def _ai_fallback_credentials(settings: Settings, primary_provider: str) -> tuple[str, str, str] | None:
+    """Pick the *other* provider as fallback. None if not configured."""
+    if primary_provider == "openai" and settings.anthropic_api_key:
+        return "anthropic", settings.anthropic_api_key, settings.anthropic_model
+    if primary_provider == "anthropic" and settings.openai_api_key:
+        return "openai", settings.openai_api_key, settings.openai_model
+    return None
 
 
 @router.get("/", response_class=HTMLResponse)
@@ -559,6 +620,8 @@ async def product_detail(
         "issues": issues_data,
         "image_url": (product.images[0].url if product.images else None) or IMAGE_FALLBACKS.get(product_id, ""),
         "has_anthropic_key": bool(settings.anthropic_api_key),
+        "has_rewrite_key": bool(settings.openai_api_key or settings.anthropic_api_key),
+        "rewrite_provider": "OpenAI" if settings.openai_api_key else ("Anthropic" if settings.anthropic_api_key else "AI"),
         "enable_api_docs": settings.enable_api_docs,
         "product_json": product.model_dump_json(),
     })
@@ -586,21 +649,30 @@ async def rewrite_product(
         raise HTTPException(status_code=404, detail="Product not found")
 
     product, score = cache[product_id]
-    api_key = body.anthropic_api_key or settings.anthropic_api_key
+    provider, api_key, model = _ai_extraction_credentials(settings, body.anthropic_api_key)
     if not api_key:
-        raise HTTPException(status_code=400, detail="Anthropic API key required. Pass it in the request body or set ANTHROPIC_API_KEY in .env")
+        raise HTTPException(status_code=400, detail="Set OPENAI_API_KEY or ANTHROPIC_API_KEY in .env to enable AI rewrite.")
+
+    # Use the dedicated rewrite model (Sonnet by default) when on Anthropic — better copy than Haiku.
+    if provider == "anthropic" and settings.anthropic_rewrite_model:
+        model = settings.anthropic_rewrite_model
+
+    # If primary fails (parse error / 429 / 5xx), retry with the other provider.
+    fallback = _ai_fallback_credentials(settings, provider)
 
     engine = get_score_engine()
 
     return StreamingResponse(
-        stream_rewrite(product, score, api_key, engine, model=settings.anthropic_model),
+        stream_rewrite(product, score, api_key, engine, model=model, provider=provider, fallback=fallback),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )
 
 
 @router.post("/api/analyze-url")
+@limiter.limit("5/hour")
 async def analyze_url(
+    request: Request,
     body: AnalyzeUrlRequest,
     settings: Settings = Depends(get_settings),
 ):
@@ -608,9 +680,17 @@ async def analyze_url(
 
     provider, api_key, model = _ai_extraction_credentials(settings, body.anthropic_api_key)
 
-    url = body.url.strip()
-    if not url.startswith("http"):
-        url = "https://" + url
+    spend_cap = get_spend_cap()
+    if spend_cap.would_exceed():
+        raise HTTPException(
+            status_code=429,
+            detail="Daily AI budget reached. Try again tomorrow — this beta is capped to keep the lights on."
+        )
+
+    url = _normalize_public_url(body.url)
+    non_store_reason = _non_store_url_reason(url)
+    if non_store_reason:
+        raise HTTPException(status_code=422, detail=non_store_reason)
 
     # Reject collection/category pages — need a single product page
     bad_patterns = ["/collections/", "/categories/", "/category/", "/catalog/", "/search", "/shop?", "?page="]
@@ -623,9 +703,11 @@ async def analyze_url(
     try:
         engine = get_score_engine()
         crawler_cfg = CrawlerConfig.from_settings(settings)
+        fallback = _ai_fallback_credentials(settings, provider)
         product, raw_fields = await extract_product_from_url(
-            url, api_key, model=model, provider=provider, config=crawler_cfg
+            url, api_key, model=model, provider=provider, config=crawler_cfg, fallback=fallback,
         )
+        spend_cap.record(provider, model, "extract")
         score = engine.score_product(product)
 
         # Cache so product detail page can load it (survives restart)
@@ -688,7 +770,7 @@ async def analyze_url(
 
 class CrawlStoreRequest(BaseModel):
     url: str
-    max_products: int = 20
+    max_products: int = 5
 
 
 class AuditFinalizeRequest(BaseModel):
@@ -699,6 +781,7 @@ class AuditFinalizeRequest(BaseModel):
 
 @router.post("/api/audit/finalize")
 async def audit_finalize(
+    request: Request,
     body: AuditFinalizeRequest,
     settings: Settings = Depends(get_settings),
 ):
@@ -729,6 +812,11 @@ async def audit_finalize(
     csv_path = export_service.export(scores_only, "csv", filename_prefix="store_audit")
     xlsx_path = export_service.export(scores_only, "xlsx", filename_prefix="store_audit")
 
+    owner_ip = request.client.host if request.client else "unknown"
+    owner_log = get_export_owner_log()
+    owner_log.claim(csv_path.name, owner_ip)
+    owner_log.claim(xlsx_path.name, owner_ip)
+
     fix_plan["export_urls"] = {
         "csv": f"/exports/{csv_path.name}",
         "xlsx": f"/exports/{xlsx_path.name}",
@@ -736,84 +824,137 @@ async def audit_finalize(
     return fix_plan
 
 
-@router.post("/api/crawl-store")
-async def crawl_store(
-    body: CrawlStoreRequest,
-    settings: Settings = Depends(get_settings),
-):
-    """Discover all product URLs from a store root and stream analysis results via SSE."""
+async def _run_crawl_background(
+    job_id: str,
+    url: str,
+    max_products: int,
+    settings: Settings,
+) -> None:
+    """Detached crawl: persists products + progress to SQLite. Survives client disconnect."""
     from app.integrations.crawler.extractor import extract_product_from_url
     from app.integrations.crawler.store_crawler import find_product_urls
 
-    provider, api_key, model = _ai_extraction_credentials(settings)
-
-    url = body.url.strip()
-    if not url.startswith("http"):
-        url = "https://" + url
-
+    job_log = get_crawl_job_log()
+    spend_cap = get_spend_cap()
     engine = get_score_engine()
-    max_products = max(1, min(body.max_products, 100))
     crawler_cfg = CrawlerConfig.from_settings(settings)
-    limiter = RateLimiter(crawler_cfg.requests_per_second)
+    crawl_rate_limiter = RateLimiter(crawler_cfg.requests_per_second)
+    provider, api_key, model = _ai_extraction_credentials(settings)
+    fallback = _ai_fallback_credentials(settings, provider)
 
-    async def generate():
-        # Step 1: Discover product URLs
-        try:
-            product_urls = await find_product_urls(
-                url, max_products=max_products, config=crawler_cfg, limiter=limiter
-            )
-        except CrawlerError as e:
-            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
-            yield "data: [DONE]\n\n"
-            return
-        except Exception as e:
-            yield f"data: {json.dumps({'type': 'error', 'message': f'Could not crawl store: {e}'})}\n\n"
-            yield "data: [DONE]\n\n"
-            return
-
+    try:
+        product_urls = await find_product_urls(
+            url, max_products=max_products, config=crawler_cfg, limiter=crawl_rate_limiter
+        )
         if not product_urls:
-            yield f"data: {json.dumps({'type': 'error', 'message': 'No product pages found. Try pasting a direct product URL instead.'})}\n\n"
-            yield "data: [DONE]\n\n"
+            job_log.complete(job_id, error="No product pages found. Try pasting a direct product URL instead.")
             return
 
-        yield f"data: {json.dumps({'type': 'found', 'count': len(product_urls), 'urls': product_urls})}\n\n"
+        job_log.set_total(job_id, len(product_urls))
 
-        # Step 2: Analyze each product (deduplicate by normalized URL)
         processed_urls: set[str] = set()
-        displayed_index = 0
-        for i, product_url in enumerate(product_urls):
-            # Normalize: strip query params, trailing slash, force https
+        attempted = 0
+        for product_url in product_urls:
             norm_url = product_url.split("?")[0].rstrip("/")
             if norm_url in processed_urls:
                 continue
             processed_urls.add(norm_url)
-            displayed_index += 1
+            attempted += 1
+
+            if spend_cap.would_exceed():
+                job_log.complete(job_id, error="Daily AI budget reached mid-crawl. Try again tomorrow.")
+                return
 
             try:
-                product, raw_fields = await extract_product_from_url(
+                product, _raw_fields = await extract_product_from_url(
                     product_url, api_key, model=model, provider=provider,
-                    config=crawler_cfg, limiter=limiter,
+                    config=crawler_cfg, limiter=crawl_rate_limiter, fallback=fallback,
                 )
+                spend_cap.record(provider, model, "extract")
                 score = engine.score_product(product)
                 url_id = _url_safe_id(product)
-
-                # Persist to cache so this URL doesn't get re-extracted next session
                 cached_product = product.model_copy(update={"id": url_id})
                 score.product_id = url_id
                 _product_cache.put(cached_product, score, source="url")
+                job_log.add_product(job_id, url_id)
+            except Exception:
+                job_log.increment_skipped(job_id)
 
-                image_url = (product.images[0].url if product.images else None) or raw_fields.get('image_url') or ''
-                priority = predict_priority(product, score)
-                impact = ml_impact(priority)
-                yield f"data: {json.dumps({'type': 'product', 'index': displayed_index, 'total': len(product_urls), 'product_id': url_id, 'title': product.title, 'vendor': product.vendor or '', 'score': score.score, 'grade': score.grade, 'grade_color': GRADE_COLORS.get(score.grade, '#94a3b8'), 'issue_count': len(score.issues), 'critical_count': sum(1 for x in score.issues if x.severity == 'critical'), 'image_url': image_url, 'url': product_url, 'priority_score': priority, 'impact_level': impact})}\n\n"
+        job_state = job_log.get(job_id)
+        if job_state and attempted > 0 and job_state["processed_count"] == 0:
+            job_log.complete(
+                job_id,
+                error=(
+                    "AI provider rejected every extraction (likely rate-limited or out of credit). "
+                    "Try again later, or check the OPENAI_API_KEY / ANTHROPIC_API_KEY in settings."
+                ),
+            )
+        else:
+            job_log.complete(job_id)
+    except CrawlerError as e:
+        job_log.complete(job_id, error=str(e))
+    except Exception as e:
+        job_log.complete(job_id, error=f"Could not crawl store: {e}")
 
-            except Exception as e:
-                yield f"data: {json.dumps({'type': 'skip', 'index': displayed_index, 'total': len(product_urls), 'url': product_url, 'error': str(e)})}\n\n"
 
-        yield "data: [DONE]\n\n"
+def _format_product_for_job(product_id: str) -> dict | None:
+    pair = _product_cache.get(product_id)
+    if pair is None:
+        return None
+    product, score = pair
+    image_url = product.images[0].url if product.images else ""
+    priority = predict_priority(product, score)
+    impact = ml_impact(priority)
+    return {
+        "product_id": product_id,
+        "title": product.title,
+        "vendor": product.vendor or "",
+        "score": score.score,
+        "grade": score.grade,
+        "grade_color": GRADE_COLORS.get(score.grade, "#94a3b8"),
+        "issue_count": len(score.issues),
+        "critical_count": sum(1 for x in score.issues if x.severity == "critical"),
+        "image_url": image_url,
+        "priority_score": priority,
+        "impact_level": impact,
+    }
 
-    return StreamingResponse(
-        generate(),
-        media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
-    )
+
+@router.post("/api/crawl-store")
+@limiter.limit("20/day")
+async def crawl_store(
+    request: Request,
+    body: CrawlStoreRequest,
+    settings: Settings = Depends(get_settings),
+):
+    """Kick off a background store crawl. Returns a job_id; poll /api/crawl-jobs/{id} for status."""
+    spend_cap = get_spend_cap()
+    if spend_cap.would_exceed():
+        raise HTTPException(
+            status_code=429,
+            detail="Daily AI budget reached. Try again tomorrow — this beta is capped to keep the lights on."
+        )
+
+    url = _normalize_public_url(body.url)
+    non_store_reason = _non_store_url_reason(url)
+    if non_store_reason:
+        raise HTTPException(status_code=422, detail=non_store_reason)
+
+    max_products = max(1, min(body.max_products, 20))
+    job_log = get_crawl_job_log()
+    job_id = job_log.create(url, total_products=0)
+
+    # Detach from the request: the crawl keeps running even if the client disconnects.
+    asyncio.create_task(_run_crawl_background(job_id, url, max_products, settings))
+
+    return {"job_id": job_id, "status": "started", "store_url": url, "max_products": max_products}
+
+
+@router.get("/api/crawl-jobs/{job_id}")
+async def get_crawl_job(job_id: str):
+    """Poll a running crawl. Returns status + every product processed so far."""
+    job = get_crawl_job_log().get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Crawl job not found")
+    products = [p for p in (_format_product_for_job(pid) for pid in job["product_ids"]) if p]
+    return {**job, "products": products}

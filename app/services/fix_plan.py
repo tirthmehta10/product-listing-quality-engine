@@ -16,6 +16,22 @@ QUICK_WIN_RULE_IDS = {
     "missing_vendor",
     "missing_category",
     "seo_title_same_as_title",
+    "structured_data_missing_brand",
+    "structured_data_missing_image",
+    "structured_data_missing_availability",
+    "feed_missing_price_currency",
+    "feed_missing_availability_status",
+    "missing_shipping_signal",
+    "missing_returns_signal",
+    "missing_faq_signal",
+    "geo_first_sentence_low_clarity",
+    "geo_missing_problem_answer",
+    "geo_missing_usage_case",
+    "geo_marketing_fluff_heavy",
+    "agent_constraints_incomplete",
+    "agent_missing_verifiable_evidence",
+    "agent_operational_readiness_weak",
+    "agent_price_transparency_weak",
 }
 
 IMAGE_RULE_IDS = {
@@ -28,7 +44,33 @@ IMAGE_RULE_IDS = {
     "primary_image_likely_thumbnail",
 }
 
-SCHEMA_RULE_IDS = {"no_structured_data"}
+SCHEMA_RULE_IDS = {
+    "no_structured_data",
+    "structured_data_missing_offer",
+    "structured_data_missing_brand",
+    "structured_data_missing_image",
+    "structured_data_missing_availability",
+    "structured_data_missing_price",
+    "structured_data_missing_gtin",
+}
+
+FEED_RULE_IDS = {
+    "feed_missing_global_identifier",
+    "feed_missing_price_currency",
+    "feed_missing_availability_status",
+    "feed_title_missing_product_type",
+}
+
+TRUST_RULE_IDS = {
+    "missing_shipping_signal",
+    "missing_returns_signal",
+    "missing_review_signal",
+    "missing_faq_signal",
+}
+
+CATEGORY_RULE_PREFIXES = ("apparel_", "electronics_", "beauty_", "home_")
+GEO_RULE_PREFIX = "geo_"
+AGENT_RULE_PREFIX = "agent_"
 
 SEO_RULE_TOKENS = ("seo_", "tags")
 
@@ -49,6 +91,16 @@ def _category(rule_id: str) -> str | None:
         return "image"
     if rule_id in SCHEMA_RULE_IDS:
         return "schema"
+    if rule_id in FEED_RULE_IDS:
+        return "feed"
+    if rule_id in TRUST_RULE_IDS:
+        return "trust"
+    if rule_id.startswith(CATEGORY_RULE_PREFIXES):
+        return "category"
+    if rule_id.startswith(GEO_RULE_PREFIX):
+        return "geo"
+    if rule_id.startswith(AGENT_RULE_PREFIX):
+        return "agent"
     if any(token in rule_id for token in SEO_RULE_TOKENS):
         return "seo"
     return None
@@ -78,7 +130,7 @@ def build_fix_plan(
             "worst_products": [],
             "top_issues": [],
             "quick_wins": [],
-            "category_gaps": {"image": 0, "seo": 0, "schema": 0},
+            "category_gaps": {"image": 0, "seo": 0, "schema": 0, "feed": 0, "trust": 0, "category": 0, "geo": 0, "agent": 0},
             "failures": failures,
         }
 
@@ -92,7 +144,7 @@ def build_fix_plan(
     issue_recommendation: dict[str, str] = {}
 
     quick_win_buckets: dict[str, list[dict]] = defaultdict(list)
-    category_counts: dict[str, int] = {"image": 0, "seo": 0, "schema": 0}
+    category_counts: dict[str, int] = {"image": 0, "seo": 0, "schema": 0, "feed": 0, "trust": 0, "category": 0, "geo": 0, "agent": 0}
 
     for product, score in pairs:
         for issue in score.issues:

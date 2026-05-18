@@ -32,6 +32,7 @@ class ShopifyProductNormalizer:
             title=record.get("title") or "",
             description=clean_text(record.get("descriptionHtml") or record.get("description")),
             vendor=record.get("vendor"),
+            brand=record.get("vendor"),
             product_type=record.get("productType"),
             category=record.get("category") or record.get("productCategory"),
             tags=record.get("tags") or [],
@@ -134,6 +135,8 @@ class ShopifyProductNormalizer:
                 ProductVariant(
                     id=str(variant_id),
                     sku=variant.get("sku"),
+                    barcode=variant.get("barcode"),
+                    gtin=variant.get("barcode"),
                     price=self._float_or_none(variant.get("price")),
                     inventory_quantity=self._int_or_none(
                         variant.get("inventoryQuantity")

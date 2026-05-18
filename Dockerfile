@@ -16,6 +16,6 @@ RUN mkdir -p data/raw data/normalized data/exports && chown -R appuser:appuser /
 
 USER appuser
 
-EXPOSE 8000
+EXPOSE 7860
 
-CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-7860}"]

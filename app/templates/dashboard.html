@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Catalog Quality Dashboard — Catalog Quality Agent{% endblock %}
+{% block title %}Catalize Dashboard — Catalize{% endblock %}
 {% block nav_dashboard %}font-semibold text-white{% endblock %}
 
 {% block content %}
@@ -9,8 +9,8 @@
   <div class="mb-8">
     <div class="flex items-start justify-between flex-wrap gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-white mb-1">Catalog Quality Dashboard</h1>
-        <p class="text-slate-400 text-sm">{{ stats.total }} products audited{% if not is_demo %} from your store{% endif %} · Public crawler + deterministic rules{% if has_ai_key %} + <span style="color:#818cf8">{{ ai_provider }}</span>{% endif %}</p>
+        <h1 class="text-2xl font-bold text-white mb-1">Catalize Dashboard</h1>
+        <p class="text-slate-400 text-sm">{{ stats.total }} products audited{% if not is_demo %} from your store{% endif %} · Public crawler + deterministic rules{% if has_ai_key %} + <span style="color:#818cf8">AI-assisted GEO/AIO checks</span>{% endif %}</p>
       </div>
       <div class="flex gap-3 flex-wrap">
         {% if latest_score_export_url %}
@@ -25,7 +25,7 @@
           Review CSV
         </a>
         {% endif %}
-        {# ── SHOPIFY INTEGRATION (commented out for hackathon demo — uncomment for company use) ──
+        {# ── SHOPIFY INTEGRATION (disabled in v0.3 — uncomment for direct Shopify sync) ──
         {% if is_demo %}
         <span class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-amber-800/50" style="background:rgba(245,158,11,.08);color:#fbbf24">
           <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"/></svg>
@@ -61,7 +61,7 @@
             <svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
           </div>
           <p class="font-semibold text-white text-sm">Analyze Any Product URL</p>
-          <span class="px-2 py-0.5 rounded-full text-xs font-medium" style="background:rgba(99,102,241,.2);color:#818cf8;border:1px solid rgba(99,102,241,.3)">Powered by {{ ai_provider }}</span>
+          <span class="px-2 py-0.5 rounded-full text-xs font-medium" style="background:rgba(99,102,241,.2);color:#818cf8;border:1px solid rgba(99,102,241,.3)">GEO/AIO Audit</span>
         </div>
         <p class="text-slate-400 text-xs mb-4">
           Paste a <strong class="text-slate-300">single product URL</strong> for instant analysis, or paste a <strong class="text-slate-300">store homepage</strong> to auto-discover a review batch.
@@ -87,7 +87,7 @@
           {% if not has_ai_key %}
           <div class="flex items-center gap-2 px-3 py-2.5 rounded-lg text-xs text-amber-400 border border-amber-800/40 whitespace-nowrap" style="background:rgba(245,158,11,.08)">
             <svg class="w-3.5 h-3.5 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clip-rule="evenodd"/></svg>
-            Add OPENAI_API_KEY to .env
+            AI backend is not configured
           </div>
           {% endif %}
           <button @click="analyze()" :disabled="!url || loading" class="flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
@@ -146,7 +146,7 @@
                 <span class="text-xs text-slate-400" x-text="`${result?.issue_count} issues`"></span>
               </div>
             </div>
-            <a :href="`/product/${result?.product_id}`" class="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white flex-shrink-0 transition-all" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">
+            <a href="#" @click.prevent="$dispatch('open-product-drawer', { productId: result?.product_id })" class="flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white flex-shrink-0 transition-all" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">
               Full Report →
             </a>
           </div>
@@ -177,14 +177,6 @@
           <p class="text-xs text-slate-400" x-text="`${fixPlan?.summary?.products_audited} products audited · ${fixPlan?.summary?.at_risk_count} at risk` + (fixPlan?.summary?.products_failed ? ` · ${fixPlan.summary.products_failed} failed to fetch` : '')"></p>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
-          <a x-show="fixPlan?.export_urls?.csv" :href="fixPlan?.export_urls?.csv" download class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all" style="background:linear-gradient(135deg,#0891b2,#06b6d4)">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h6l6 6v10a2 2 0 01-2 2z"/></svg>
-            Download CSV
-          </a>
-          <a x-show="fixPlan?.export_urls?.xlsx" :href="fixPlan?.export_urls?.xlsx" download class="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold text-white transition-all" style="background:linear-gradient(135deg,#16a34a,#22c55e)">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-6 4h6M9 9h1M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z"/></svg>
-            Download Excel
-          </a>
           <button @click="generateFixPlan()" :disabled="finalizing" class="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-slate-300 border border-slate-700 hover:border-slate-500 hover:text-white transition-all disabled:opacity-50">
             <svg class="w-4 h-4" :class="finalizing ? 'animate-spin' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
             <span x-text="finalizing ? 'Refreshing…' : 'Refresh'"></span>
@@ -226,7 +218,7 @@
             </div>
             <div class="space-y-2">
               <template x-for="p in (fixPlan?.worst_products || []).slice(0, 5)" :key="p.product_id">
-                <a :href="`/product/${p.product_id}`" class="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-800/60 transition-colors">
+                <a href="#" @click.prevent="$dispatch('open-product-drawer', { productId: p.product_id })" class="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-800/60 transition-colors">
                   <div class="w-10 h-10 rounded bg-slate-800 flex-shrink-0 overflow-hidden">
                     <img x-show="p.image_url" :src="p.image_url" class="w-full h-full object-cover" onerror="this.style.display='none'">
                   </div>
@@ -250,6 +242,11 @@
               <div class="flex items-center justify-between"><span class="text-slate-400">Image issues</span><span class="text-orange-400 font-semibold" x-text="fixPlan?.category_gaps?.image || 0"></span></div>
               <div class="flex items-center justify-between"><span class="text-slate-400">SEO issues</span><span class="text-orange-400 font-semibold" x-text="fixPlan?.category_gaps?.seo || 0"></span></div>
               <div class="flex items-center justify-between"><span class="text-slate-400">Schema issues</span><span class="text-orange-400 font-semibold" x-text="fixPlan?.category_gaps?.schema || 0"></span></div>
+              <div class="flex items-center justify-between"><span class="text-slate-400">Feed readiness</span><span class="text-orange-400 font-semibold" x-text="fixPlan?.category_gaps?.feed || 0"></span></div>
+              <div class="flex items-center justify-between"><span class="text-slate-400">Trust signals</span><span class="text-orange-400 font-semibold" x-text="fixPlan?.category_gaps?.trust || 0"></span></div>
+              <div class="flex items-center justify-between"><span class="text-slate-400">Category requirements</span><span class="text-orange-400 font-semibold" x-text="fixPlan?.category_gaps?.category || 0"></span></div>
+              <div class="flex items-center justify-between"><span class="text-slate-400">GEO answer quality</span><span class="text-orange-400 font-semibold" x-text="fixPlan?.category_gaps?.geo || 0"></span></div>
+              <div class="flex items-center justify-between"><span class="text-slate-400">AI shopper readiness</span><span class="text-orange-400 font-semibold" x-text="fixPlan?.category_gaps?.agent || 0"></span></div>
             </div>
           </div>
         </div>
@@ -310,34 +307,9 @@
     </div>
   </div>
 
-  <!-- Grade Distribution + Filter Row (Alpine-reactive) -->
-  <div x-show="analyzedProducts.length > 0" x-transition class="flex flex-col lg:flex-row gap-6 mb-8">
-
-    <!-- Grade Distribution Chart -->
-    <div class="glass rounded-xl p-6 lg:w-64 flex-shrink-0">
-      <p class="text-xs text-slate-400 uppercase tracking-wider mb-4">Grade Distribution</p>
-      <div style="position:relative;height:160px">
-        <canvas id="gradeChart"></canvas>
-        <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none">
-          <p style="font-size:1.75rem;font-weight:700;color:#fff;line-height:1" x-text="dynStats.total"></p>
-          <p style="font-size:0.7rem;color:#94a3b8;margin-top:2px">products</p>
-        </div>
-      </div>
-      <div class="mt-4 space-y-1.5">
-        <template x-for="[grade, count] in Object.entries(dynStats.gradeDist).filter(([,c]) => c > 0)" :key="grade">
-          <div class="flex items-center justify-between text-xs">
-            <span class="flex items-center gap-2 text-slate-400">
-              <span class="w-2.5 h-2.5 rounded-full flex-shrink-0" :style="`background:${gradeColor(grade)};box-shadow:0 0 10px ${gradeColor(grade)}66`"></span>
-              <span x-text="`Grade ${grade}`"></span>
-            </span>
-            <span class="font-semibold" :style="`color:${gradeColor(grade)}`" x-text="count"></span>
-          </div>
-        </template>
-      </div>
-    </div>
-
-    <!-- Risk Banner + Filter -->
-    <div class="flex-1 flex flex-col gap-4">
+  <!-- Risk Banner + Filter Row (Alpine-reactive) -->
+  <div x-show="analyzedProducts.length > 0" x-transition class="mb-8">
+    <div class="flex flex-col gap-4">
       <div x-show="dynStats.atRisk > 0" class="rounded-xl p-5 border border-red-900/40" style="background:linear-gradient(135deg,rgba(239,68,68,.08),rgba(249,115,22,.08))">
         <div class="flex items-start gap-3">
           <div class="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0" style="background:rgba(239,68,68,.15)">
@@ -409,7 +381,7 @@
           <button @click="sortBy = 'score_asc'" class="px-2.5 py-1 rounded text-xs font-medium transition-all"
             :class="sortBy === 'score_asc' ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200'">Worst First</button>
         </div>
-        <button @click="analyzedProducts = []; saveToStorage(); updateStats()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-slate-400 border border-slate-700 hover:border-slate-500 hover:text-slate-200 transition-all">
+        <button @click="analyzedProducts = []; fixPlan = null; updateStats()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-slate-400 border border-slate-700 hover:border-slate-500 hover:text-slate-200 transition-all">
           <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
           Clear
         </button>
@@ -417,7 +389,7 @@
     </div>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-8">
       <template x-for="p in sortedProducts()" :key="p.product_id">
-        <div class="product-card glass rounded-xl overflow-hidden cursor-pointer" :onclick="`window.location.href='/product/${p.product_id}'`">
+        <div class="product-card glass rounded-xl overflow-hidden cursor-pointer" @click="$dispatch('open-product-drawer', { productId: p.product_id })">
           <div class="relative h-44 bg-slate-800 overflow-hidden">
             <img x-show="p.image_url" :src="p.image_url" class="w-full h-full object-cover" onerror="this.style.display='none'">
             <div x-show="!p.image_url" class="w-full h-full flex items-center justify-center text-slate-600">
@@ -466,6 +438,71 @@
   </div>
 
 
+  <!-- ─────────── Product Detail Drawer (in-page, no navigation) ─────────── -->
+  <div
+    x-data="productDrawer()"
+    @open-product-drawer.window="openWith($event.detail.productId)"
+    @keydown.escape.window="close()"
+  >
+    <!-- Backdrop -->
+    <div
+      x-show="open"
+      x-transition.opacity
+      @click="close()"
+      class="fixed inset-0 z-40"
+      style="background:rgba(2,6,23,.75);backdrop-filter:blur(4px)"
+    ></div>
+
+    <!-- Drawer panel: full-screen on mobile, slide-in panel on desktop -->
+    <div
+      x-show="open"
+      x-transition:enter="transition ease-out duration-300"
+      x-transition:enter-start="translate-x-full sm:translate-x-full"
+      x-transition:enter-end="translate-x-0"
+      x-transition:leave="transition ease-in duration-200"
+      x-transition:leave-start="translate-x-0"
+      x-transition:leave-end="translate-x-full"
+      class="fixed inset-0 sm:inset-y-0 sm:right-0 sm:left-auto sm:w-full sm:max-w-5xl z-50 flex flex-col"
+      style="background:#0b1220;border-left:1px solid rgba(99,102,241,.2);box-shadow:-20px 0 60px rgba(0,0,0,.6)"
+    >
+      <!-- Drawer header -->
+      <div class="flex items-center justify-between px-4 sm:px-6 py-3 border-b border-slate-800 flex-shrink-0" style="background:#0f172a">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)">
+            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+          </div>
+          <span class="text-sm font-semibold text-slate-200 truncate">Product Detail</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <a x-show="productId" :href="`/product/${productId}`" target="_blank" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-slate-400 border border-slate-700 hover:border-slate-500 hover:text-slate-200 transition-all" title="Open in new tab">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+            Open in tab
+          </a>
+          <button @click="close()" class="w-9 h-9 rounded-lg flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 transition-all" aria-label="Close">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Iframe loads the existing product page; no JS state to duplicate -->
+      <div class="flex-1 relative overflow-hidden" style="background:#0a0f1e">
+        <div x-show="loading" class="absolute inset-0 flex items-center justify-center z-10" style="background:rgba(11,18,32,.85)">
+          <div class="flex flex-col items-center gap-3">
+            <svg class="animate-spin w-8 h-8 text-indigo-400" fill="none" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" class="opacity-25"></circle><path fill="currentColor" d="M4 12a8 8 0 018-8v3a5 5 0 00-5 5H4z" class="opacity-75"></path></svg>
+            <p class="text-xs text-slate-400">Loading…</p>
+          </div>
+        </div>
+        <iframe
+          x-show="productId"
+          :src="productId ? `/product/${productId}?embed=1` : ''"
+          @load="loading = false"
+          class="w-full h-full border-0 block"
+          title="Product detail"
+        ></iframe>
+      </div>
+    </div>
+  </div>
+
 </div>
 {% endblock %}
 
@@ -482,40 +519,31 @@ function catalogDashboard() {
     fixPlan: null,
     fixPlanError: null,
     finalizing: false,
-    chartInstance: null,
     dynStats: { total: 0, avg: 0, atRisk: 0, topGrade: '', highPriority: 0, gradeDist: {A:0,B:0,C:0,D:0,F:0} },
 
     init() {
-      // On hard refresh (F5 / server restart) → fresh start
-      // On back-navigation from product page → restore session
-      const navType = performance.getEntriesByType('navigation')[0]?.type;
-      if (navType === 'reload') {
-        localStorage.removeItem('analyzedProducts');
-      } else {
-        try {
-          const saved = localStorage.getItem('analyzedProducts');
-          if (saved) {
-            this.analyzedProducts = JSON.parse(saved);
-            this.$nextTick(() => this.updateStats());
-          }
-        } catch(_) {}
-      }
+      // Always fresh: each dashboard visit starts with an empty grid.
+      // Each new analyze wipes everything. Past audits live in the SQLite
+      // cache for dedup/recall via the product drawer, not as a sticky grid.
+      localStorage.removeItem('analyzedProducts');
+
+      window.addEventListener('reset-analyzed', () => {
+        this.analyzedProducts = [];
+        this.fixPlan = null;
+        this.fixPlanError = null;
+        this.updateStats();
+      });
 
       window.addEventListener('product-analyzed', (e) => {
         const p = e.detail;
         if (!this.analyzedProducts.find(x => x.product_id === p.product_id)) {
           this.analyzedProducts.push(p);
-          this.saveToStorage();
           this.updateStats();
         }
       });
       window.addEventListener('audit-complete', (e) => {
         this.finalizeAudit(e.detail || {});
       });
-    },
-
-    saveToStorage() {
-      try { localStorage.setItem('analyzedProducts', JSON.stringify(this.analyzedProducts)); } catch(_) {}
     },
 
     updateStats() {
@@ -532,30 +560,6 @@ function catalogDashboard() {
       products.forEach(p => { gradeDist[p.grade] = (gradeDist[p.grade] || 0) + 1; });
       const topGrade = Object.entries(gradeDist).sort((a,b) => b[1]-a[1]).find(([,c]) => c > 0)?.[0] || '';
       this.dynStats = { total, avg, atRisk, topGrade, highPriority, gradeDist };
-      this.$nextTick(() => this.updateChart());
-    },
-
-    updateChart() {
-      const d = this.dynStats.gradeDist;
-      const labels = Object.keys(d).filter(k => d[k] > 0);
-      const data = labels.map(k => d[k]);
-      const colors = labels.map(k => GRADE_COLORS[k] || '#94a3b8');
-      if (this.chartInstance) {
-        this.chartInstance.data.labels = labels;
-        this.chartInstance.data.datasets[0].data = data;
-        this.chartInstance.data.datasets[0].backgroundColor = colors;
-        this.chartInstance.data.datasets[0].borderColor = '#172033';
-        this.chartInstance.data.datasets[0].borderWidth = 5;
-        this.chartInstance.update();
-      } else {
-        const ctx = document.getElementById('gradeChart');
-        if (!ctx) return;
-        this.chartInstance = new Chart(ctx, {
-          type: 'doughnut',
-          data: { labels, datasets: [{ data, backgroundColor: colors, borderColor: '#172033', borderWidth: 5, spacing: 4, hoverOffset: 6 }] },
-          options: { cutout: '72%', plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => ` Grade ${c.label}: ${c.raw}` } } }, animation: { animateRotate: true, duration: 600 } }
-        });
-      }
     },
 
     gradeColor(grade) { return GRADE_COLORS[grade] || '#94a3b8'; },
@@ -625,8 +629,8 @@ function urlAnalyzer() {
     bulkTotal: 0,
     bulkSkipped: 0,
     bulkDone: false,
-    crawlLimit: 20,
-    crawlOptions: [20, 50, 100],
+    crawlLimit: 5,
+    crawlOptions: [5, 10, 20],
     crawledProductIds: [],
     crawlFailures: [],
 
@@ -644,6 +648,11 @@ function urlAnalyzer() {
       this.result = null;
       this.bulkDone = false;
 
+      // New audit → wipe products from any previous URL/crawl
+      window.dispatchEvent(new CustomEvent('reset-analyzed'));
+      this.crawledProductIds = [];
+      this.crawlFailures = [];
+
       if (this.bulkMode) {
         await this.crawlStore();
       } else {
@@ -653,7 +662,7 @@ function urlAnalyzer() {
 
     async analyzeSingle() {
       this.loading = true;
-      const msgs = ['Fetching page…', '{{ ai_provider }} reading content…', 'Extracting product data…', 'Scoring listing…'];
+      const msgs = ['Fetching page…', 'Reading product content…', 'Extracting product data…', 'Scoring listing…'];
       let i = 0;
       const ticker = setInterval(() => { this.loadingMsg = msgs[Math.min(++i, msgs.length-1)]; }, 2500);
       try {
@@ -687,64 +696,75 @@ function urlAnalyzer() {
       this.loadingMsg = 'Discovering products…';
 
       try {
-        const resp = await fetch('/api/crawl-store', {
+        const startResp = await fetch('/api/crawl-store', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ url: this.url, max_products: this.crawlLimit }),
         });
-
-        if (!resp.ok) {
-          const err = await resp.json();
-          throw new Error(err.detail || 'Crawl failed');
+        if (!startResp.ok) {
+          const err = await startResp.json();
+          throw new Error(err.detail || 'Crawl failed to start');
         }
-
-        const reader = resp.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop();
-          for (const line of lines) {
-            if (!line.startsWith('data: ')) continue;
-            const raw = line.slice(6).trim();
-            if (raw === '[DONE]') break;
-            try {
-              const evt = JSON.parse(raw);
-              if (evt.type === 'error') { this.error = evt.message; break; }
-              if (evt.type === 'found') {
-                this.bulkTotal = evt.count;
-                this.loadingMsg = `Found ${evt.count} products — analyzing…`;
-              }
-              if (evt.type === 'product') {
-                this.bulkProgress = evt.index;
-                this.loadingMsg = `Analyzing ${evt.index}/${evt.total}: ${evt.title?.slice(0, 40) || '…'}`;
-                this.crawledProductIds.push(evt.product_id);
-                window.dispatchEvent(new CustomEvent('product-analyzed', { detail: evt }));
-              }
-              if (evt.type === 'skip') {
-                this.bulkSkipped++;
-                this.bulkProgress = evt.index;
-                this.crawlFailures.push({ url: evt.url, error: evt.error });
-              }
-            } catch (_) {}
-          }
-        }
-        if (!this.error) {
-          this.bulkDone = true;
-          window.dispatchEvent(new CustomEvent('audit-complete', {
-            detail: { store_url: this.url, failures: this.crawlFailures }
-          }));
-        }
+        const { job_id } = await startResp.json();
+        await this.pollCrawlJob(job_id);
       } catch (e) {
         this.error = e.message;
       } finally {
         this.bulkLoading = false;
         this.loading = false;
         this.loadingMsg = 'Analyzing…';
+      }
+    },
+
+    async pollCrawlJob(jobId) {
+      // Polls the detached background crawl. Survives tab backgrounding because
+      // the crawl runs server-side; this just fetches state.
+      const seen = new Set();
+      while (true) {
+        let job;
+        try {
+          const resp = await fetch(`/api/crawl-jobs/${jobId}`);
+          if (!resp.ok) throw new Error('Lost crawl job — refresh and try again');
+          job = await resp.json();
+        } catch (e) {
+          this.error = e.message;
+          return;
+        }
+
+        if (job.total_products) {
+          this.bulkTotal = job.total_products;
+        }
+        this.bulkProgress = job.processed_count;
+        this.bulkSkipped = job.skipped_count;
+
+        for (const p of (job.products || [])) {
+          if (!seen.has(p.product_id)) {
+            seen.add(p.product_id);
+            this.crawledProductIds.push(p.product_id);
+            window.dispatchEvent(new CustomEvent('product-analyzed', { detail: p }));
+          }
+        }
+
+        if (job.products && job.products.length) {
+          const last = job.products[job.products.length - 1];
+          this.loadingMsg = `Analyzing ${job.processed_count}/${job.total_products || '…'}: ${last.title?.slice(0, 40) || '…'}`;
+        } else if (job.total_products) {
+          this.loadingMsg = `Found ${job.total_products} products — analyzing…`;
+        }
+
+        if (job.status === 'done') {
+          this.bulkDone = true;
+          window.dispatchEvent(new CustomEvent('audit-complete', {
+            detail: { store_url: job.store_url, failures: this.crawlFailures }
+          }));
+          return;
+        }
+        if (job.status === 'error') {
+          this.error = job.error_message || 'Crawl failed';
+          return;
+        }
+
+        await new Promise(r => setTimeout(r, 1500));
       }
     }
   }
@@ -773,6 +793,25 @@ function shopifySync() {
       }
     }
   }
+}
+
+function productDrawer() {
+  return {
+    open: false,
+    productId: null,
+    loading: false,
+    openWith(productId) {
+      if (!productId) return;
+      this.loading = this.productId !== productId; // only show spinner on first load or product change
+      this.productId = productId;
+      this.open = true;
+      document.body.style.overflow = 'hidden'; // prevent background scroll
+    },
+    close() {
+      this.open = false;
+      document.body.style.overflow = '';
+    },
+  };
 }
 </script>
 {% endblock %}

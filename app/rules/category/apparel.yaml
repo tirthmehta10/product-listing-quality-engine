@@ -1,0 +1,24 @@
+rules:
+  - id: apparel_missing_size_info
+    dimension: attribute_completeness
+    severity: major
+    title: Apparel size information missing
+    description: Apparel and footwear listings need size options, a size guide, or sizing context to reduce uncertainty and returns.
+    deduction: 5
+    recommendation: Add size options and a size guide or fit notes.
+
+  - id: apparel_missing_material_info
+    dimension: decision_support_content
+    severity: major
+    title: Apparel material information missing
+    description: Material and fabric details are core purchase criteria for apparel, footwear, and accessories.
+    deduction: 4
+    recommendation: Add material composition, fabric type, or upper/lining/sole materials.
+
+  - id: apparel_missing_care_info
+    dimension: decision_support_content
+    severity: minor
+    title: Apparel care information missing
+    description: Care instructions help shoppers understand maintenance and reduce post-purchase dissatisfaction.
+    deduction: 2
+    recommendation: Add wash, care, or cleaning instructions.

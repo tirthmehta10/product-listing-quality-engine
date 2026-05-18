@@ -1,0 +1,16 @@
+rules:
+  - id: home_missing_dimensions
+    dimension: decision_support_content
+    severity: major
+    title: Home product dimensions missing
+    description: Home, furniture, decor, and kitchen listings need dimensions so shoppers can verify fit before buying.
+    deduction: 4
+    recommendation: Add height, width, depth, capacity, weight, or package dimensions.
+
+  - id: home_missing_material_or_finish
+    dimension: decision_support_content
+    severity: minor
+    title: Home material or finish missing
+    description: Material and finish details help shoppers judge durability, style, cleaning needs, and room fit.
+    deduction: 3
+    recommendation: Add material, finish, fabric, construction, coating, or care-relevant surface details.

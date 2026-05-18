@@ -1,0 +1,24 @@
+rules:
+  - id: electronics_missing_model_or_specs
+    dimension: decision_support_content
+    severity: major
+    title: Electronics specs or model information missing
+    description: Electronics shoppers need model names, technical specs, or measurable capabilities before they can compare products confidently.
+    deduction: 4
+    recommendation: Add model number, key specs, battery/runtime, connectivity, dimensions, or performance details.
+
+  - id: electronics_missing_compatibility
+    dimension: decision_support_content
+    severity: major
+    title: Electronics compatibility information missing
+    description: Compatibility details reduce uncertainty for devices, accessories, chargers, cables, audio gear, and wearables.
+    deduction: 3
+    recommendation: Add supported devices, operating systems, connector types, app requirements, or compatibility notes.
+
+  - id: electronics_missing_warranty
+    dimension: decision_support_content
+    severity: minor
+    title: Electronics warranty information missing
+    description: Warranty or guarantee information helps shoppers understand support coverage for higher-risk technical products.
+    deduction: 2
+    recommendation: Add warranty length, guarantee terms, or support coverage near the product details.

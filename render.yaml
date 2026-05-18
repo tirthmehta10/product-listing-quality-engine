@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: catalog-quality-agent
+    name: catalize
     runtime: docker
     plan: starter
     healthCheckPath: /health
@@ -21,8 +21,10 @@ services:
         sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
+      - key: AI_DAILY_BUDGET_USD
+        value: "20"
       - key: CRAWLER_USER_AGENT
-        value: ProductQualityBot/0.2 (+https://example.com/contact)
+        value: CatalizeBot/0.3 (+tirthmehta1099@gmail.com)
       - key: CRAWLER_REQUEST_TIMEOUT_SECONDS
         value: "20"
       - key: CRAWLER_MAX_RETRIES

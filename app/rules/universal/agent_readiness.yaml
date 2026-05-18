@@ -1,0 +1,48 @@
+rules:
+  - id: agent_constraints_incomplete
+    dimension: integrity_compliance
+    severity: major
+    title: AI shopper hard-constraint coverage is weak
+    description: Autonomous shopping systems need clear price, currency, availability, delivery, compatibility, and safety or compliance evidence before a product can survive constraint filtering.
+    deduction: 5
+    recommendation: Add machine-readable and visible facts for price, currency, stock status, delivery timing, fit or compatibility, and compliance details where relevant.
+
+  - id: agent_missing_verifiable_evidence
+    dimension: discoverability_readiness
+    severity: major
+    title: Verifiable trust evidence is missing
+    description: AI shopping systems prefer evidence they can verify, such as reviews, ratings, certifications, third-party proof, test results, or compliance claims.
+    deduction: 4
+    recommendation: Add ratings, review counts, certifications, standards, lab results, expert references, or other third-party evidence that can be parsed and checked.
+
+  - id: agent_operational_readiness_weak
+    dimension: integrity_compliance
+    severity: major
+    title: Operational readiness signals are weak
+    description: Agent-mediated purchasing depends on current-state signals such as accurate inventory, availability, delivery timing, and clean transaction paths.
+    deduction: 5
+    recommendation: Expose live availability, inventory, delivery estimates, and current pricing through structured data, product feeds, or visible product-page content.
+
+  - id: agent_checkout_friction_risk
+    dimension: integrity_compliance
+    severity: minor
+    title: Checkout readiness is not visible
+    description: If add-to-cart, checkout, or purchase affordances are not detectable, autonomous shopping flows may treat the product as harder to buy.
+    deduction: 3
+    recommendation: Make add-to-cart, checkout, stock status, and purchase actions visible and machine-readable on the product page.
+
+  - id: agent_machine_access_missing
+    dimension: discoverability_readiness
+    severity: minor
+    title: Machine-readable access appears limited
+    description: Product pages with no structured data, feed cues, API references, or clean machine-readable entities are harder for shopping agents to evaluate.
+    deduction: 3
+    recommendation: Add Product JSON-LD, merchant-feed-ready attributes, stable product identifiers, and clean product-page markup.
+
+  - id: agent_price_transparency_weak
+    dimension: integrity_compliance
+    severity: minor
+    title: Price transparency is weak
+    description: Hidden fees, unclear currency, or vague pricing reduce confidence for automated comparison and purchase selection.
+    deduction: 3
+    recommendation: Show final price, currency, sale price rules, shipping impact, and any recurring or hidden costs clearly.
